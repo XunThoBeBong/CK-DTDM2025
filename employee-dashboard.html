@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no"
+    />
+    <title>Tổng quan - Nhân viên kho</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css"
+    />
+    <script>
+      (function enforceAuth() {
+        if (typeof window === "undefined") return;
+        try {
+          const stored = localStorage.getItem("pm_user_session");
+          if (!stored) {
+            window.location.replace("/");
+          }
+        } catch (err) {
+          window.location.replace("/");
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #f5f7fb;
+        --bg-alt: #edf1fb;
+        --sidebar: #0f172a;
+        --workspace: #fdfdff;
+        --primary: #6366f1;
+        --primary-dark: #5046e5;
+        --text-dark: #0f172a;
+        --text-muted: #8590ad;
+        --border: rgba(15, 23, 42, 0.08);
+        --card: #ffffff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text-dark);
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .text-muted {
+        color: var(--text-muted);
+      }
+
+      .app-shell {
+        display: flex;
+        min-height: 100vh;
+      }
+
+      .sidebar {
+        width: 260px;
+        background: var(--sidebar);
+        color: #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        padding: 2rem 1.5rem;
+        gap: 2rem;
+        box-shadow: 10px 0 30px rgba(15, 23, 42, 0.25);
+        transition: width 0.3s ease;
+        position: relative;
+      }
+
+      .sidebar.collapsed {
+        width: 80px;
+        padding: 2rem 0.75rem;
+      }
+
+      .sidebar.collapsed .sidebar-brand span,
+      .sidebar.collapsed .sidebar-link span,
+      .sidebar.collapsed .sidebar-user > div:last-child,
+      .sidebar.collapsed .sidebar-logout span {
+        opacity: 0;
+        width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+
+      .sidebar-toggle {
+        position: absolute;
+        top: 1rem;
+        right: -12px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--primary);
+        border: 2px solid var(--card);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: transform 0.3s ease;
+        z-index: 10;
+      }
+
+      .sidebar.collapsed .sidebar-toggle {
+        transform: rotate(180deg);
+      }
+
+      .sidebar-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 600;
+        font-size: 1.1rem;
+      }
+
+      .sidebar-brand span {
+        transition: opacity 0.3s ease, width 0.3s ease;
+        white-space: nowrap;
+      }
+
+      .sidebar-link span {
+        transition: opacity 0.3s ease, width 0.3s ease;
+        white-space: nowrap;
+      }
+
+      .sidebar-brand i {
+        font-size: 1.4rem;
+        color: var(--primary);
+      }
+
+      .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+
+      .sidebar-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        color: rgba(255, 255, 255, 0.75);
+        font-weight: 500;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+
+      .sidebar-link:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+      }
+
+      .sidebar-link.active {
+        background: rgba(99, 102, 241, 0.18);
+        color: #fff;
+      }
+
+      .sidebar-footer {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .sidebar-user {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .sidebar-user-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+      }
+
+      .sidebar-logout {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        background: rgba(220, 38, 38, 0.15);
+        border: 1px solid rgba(220, 38, 38, 0.25);
+        color: #fca5a5;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+
+      .sidebar-logout:hover {
+        background: rgba(220, 38, 38, 0.25);
+      }
+
+      .sidebar-logout span {
+        transition: opacity 0.3s ease, width 0.3s ease;
+        white-space: nowrap;
+      }
+
+      .workspace {
+        flex: 1;
+        padding: 2rem;
+        overflow-y: auto;
+        background: var(--workspace);
+      }
+
+      .workspace-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 2rem;
+        gap: 1.5rem;
+      }
+
+      .workspace-header h1 {
+        margin: 0.25rem 0;
+        font-size: 2rem;
+      }
+
+      .workspace-actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      .ghost-btn,
+      .outline-btn {
+        padding: 0.65rem 1.25rem;
+        border-radius: 12px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text-dark);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .ghost-btn:hover,
+      .outline-btn:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+
+      .table-responsive {
+        overflow-x: auto;
+        margin-bottom: 2rem;
+      }
+
+      .inventory-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 0.85rem;
+      }
+
+      .inventory-table th {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-align: left;
+        padding: 0 0.5rem;
+      }
+
+      .inventory-table tbody tr {
+        background: #fff;
+        box-shadow: 0 18px 30px rgba(15, 23, 42, 0.08);
+        border-radius: 18px;
+      }
+
+      .inventory-table tbody td {
+        padding: 1rem;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+      }
+
+      .color-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.35rem 0.7rem;
+        border-radius: 999px;
+        background: var(--bg-alt);
+        font-size: 0.85rem;
+      }
+
+      .color-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+      }
+
+      .search-bar {
+        display: flex;
+        align-items: center;
+        border-radius: 999px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: var(--bg-alt);
+        padding: 0.45rem 0.85rem;
+        gap: 0.5rem;
+      }
+
+      .search-bar input {
+        border: none;
+        background: transparent;
+        flex: 1;
+        outline: none;
+      }
+
+      .search-bar input:focus {
+        outline: none;
+        box-shadow: none;
+      }
+
+      .search-panel {
+        background: var(--card);
+        border-radius: 24px;
+        border: 1px solid var(--border);
+        box-shadow: 0 25px 45px rgba(15, 23, 42, 0.08);
+        padding: 2rem;
+        margin-bottom: 2rem;
+      }
+
+      .search-panel h3 {
+        margin-top: 0;
+        margin-bottom: 0.35rem;
+      }
+
+      .search-panel p {
+        margin: 0 0 1rem 0;
+      }
+
+      .form-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .form-field label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-dark);
+      }
+
+      .form-field input {
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--bg-alt);
+        padding: 0.75rem 1rem;
+        font-size: 0.95rem;
+        color: var(--text-dark);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .form-field input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+      }
+
+      .price-range-container {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(99, 102, 241, 0.15);
+        border-radius: 16px;
+        padding: 1.25rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+      }
+
+      .price-range-container:hover {
+        box-shadow: 0 8px 30px rgba(99, 102, 241, 0.15), 0 2px 6px rgba(0, 0, 0, 0.1);
+        border-color: rgba(99, 102, 241, 0.25);
+      }
+
+      .price-range-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1.25rem;
+      }
+
+      .price-range-display {
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        color: #fff;
+        padding: 0.6rem 1.2rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3), 0 2px 5px rgba(99, 102, 241, 0.2);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .price-value {
+        font-weight: 700;
+        font-size: 1.1rem;
+        letter-spacing: 0.5px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .price-range-wrapper {
+        position: relative;
+        padding: 0.75rem 0;
+      }
+
+      .price-range-labels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.75rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+
+      .price-range-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 8px;
+        border-radius: 8px;
+        background: linear-gradient(to right, #6366f1 0%, #6366f1 0%, #e2e8f0 0%, #e2e8f0 100%);
+        outline: none;
+        cursor: pointer;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        margin: 0;
+      }
+
+      .price-range-slider:hover {
+        height: 10px;
+      }
+
+      .price-range-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        cursor: grab;
+        border: 3px solid #fff;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.5), 0 2px 8px rgba(99, 102, 241, 0.3);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        margin-top: -8px;
+      }
+
+      .price-range-slider::-webkit-slider-thumb:hover {
+        transform: scale(1.15);
+        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6), 0 3px 10px rgba(99, 102, 241, 0.4);
+      }
+
+      .price-range-slider::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        cursor: grab;
+        border: 3px solid #fff;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.5), 0 2px 8px rgba(99, 102, 241, 0.3);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .price-range-slider::-webkit-slider-runnable-track {
+        height: 8px;
+        border-radius: 8px;
+        background: #e2e8f0;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+      }
+
+      .price-range-slider::-moz-range-track {
+        height: 8px;
+        border-radius: 8px;
+        background: #e2e8f0;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+      }
+
+      #searchResults {
+        margin-top: 1rem;
+        display: none;
+      }
+
+      #searchResults .inventory-table tbody td {
+        padding: 0.75rem;
+      }
+
+      .search-btn {
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        border: none;
+        color: #fff;
+        font-weight: 600;
+        border-radius: 12px;
+        padding: 0.85rem 2rem;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        justify-content: center;
+        font-size: 0.95rem;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3), 0 2px 8px rgba(99, 102, 241, 0.2);
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        margin-top: 0.5rem;
+      }
+
+      .search-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+        transition: left 0.5s ease;
+      }
+
+      .search-btn:hover::before {
+        left: 100%;
+      }
+
+      .search-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4), 0 4px 12px rgba(99, 102, 241, 0.3);
+        background: linear-gradient(135deg, #7c3aed, #a855f7);
+      }
+
+      .search-btn:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+      }
+
+      .search-btn i {
+        font-size: 1.1rem;
+        transition: transform 0.3s ease;
+      }
+
+      .search-btn:hover i {
+        transform: scale(1.15) rotate(5deg);
+      }
+
+      .view-toggle {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: flex-end;
+        margin-bottom: 1rem;
+      }
+
+      .action-pill {
+        border: none;
+        border-radius: 999px;
+        padding: 0.45rem 1.2rem;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--bg-alt);
+        color: var(--text-dark);
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.9rem;
+      }
+
+      .action-pill:hover {
+        background: var(--primary);
+        color: #fff;
+      }
+
+      .products-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+      }
+
+      .product-card {
+        background: #fff;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        transition: all 0.3s ease;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+      }
+
+      .product-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+      }
+
+      .product-card-image {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        background: var(--bg-alt);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+      }
+
+      .product-card-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .product-card-image.no-image {
+        background: linear-gradient(135deg, var(--bg-alt), rgba(99, 102, 241, 0.1));
+      }
+
+      .product-card-body {
+        padding: 1.25rem;
+      }
+
+      .product-card-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text-dark);
+        margin-bottom: 0.5rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .product-card-price {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--primary);
+        margin-bottom: 0.75rem;
+      }
+
+      .product-card-meta {
+        display: flex;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .product-card-meta-item {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .panel-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+      }
+
+      .panel {
+        background: var(--card);
+        border-radius: 24px;
+        border: 1px solid var(--border);
+        box-shadow: 0 25px 45px rgba(15, 23, 42, 0.08);
+        padding: 2rem;
+      }
+
+      .panel h3 {
+        margin-top: 0;
+        margin-bottom: 0.35rem;
+      }
+
+      .panel-head p {
+        margin: 0 0 1rem 0;
+      }
+
+      .timeline {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .timeline li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        border-radius: 12px;
+        background: var(--bg-alt);
+        font-size: 0.9rem;
+      }
+
+      .timeline li::before {
+        content: "•";
+        color: var(--primary);
+        font-size: 1.5rem;
+        line-height: 1;
+      }
+
+      .app-toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        background: var(--text-dark);
+        color: #fff;
+        padding: 1rem 1.5rem;
+        border-radius: 12px;
+        box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(16px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+        z-index: 999;
+        max-width: 400px;
+      }
+
+      .app-toast.show {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+
+      .app-toast.success {
+        background: #16a34a;
+      }
+
+      .app-toast.error {
+        background: #dc2626;
+      }
+
+      @media (max-width: 768px) {
+        .workspace {
+          padding: 1rem;
+        }
+
+        .workspace-header {
+          flex-direction: column;
+        }
+
+        .panel-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .inventory-table {
+          min-width: 600px;
+        }
+
+        .table-responsive {
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .products-grid {
+          grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+          gap: 1rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="Thu gọn/mở rộng sidebar">
+          <i class="ri-arrow-left-s-line"></i>
+        </button>
+        <div class="sidebar-brand">
+          <i class="ri-shopping-bag-3-fill"></i>
+          <span>Nhân viên kho</span>
+        </div>
+        <nav class="sidebar-nav">
+          <a class="sidebar-link active" href="/employee-dashboard">
+            <i class="ri-dashboard-line"></i>
+            <span>Tổng quan</span>
+          </a>
+          <a class="sidebar-link" href="/employee-export">
+            <i class="ri-truck-line"></i>
+            <span>Xuất hàng</span>
+          </a>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="sidebar-user">
+            <div class="sidebar-user-avatar" id="navUserBadge">NV</div>
+            <div>
+              <div id="navUserName">Nhân viên</div>
+              <small id="navUserMail">employee@example.com</small>
+            </div>
+          </div>
+          <button class="sidebar-logout" type="button" onclick="logout()">
+            <i class="ri-logout-box-r-line"></i>
+            <span>Đăng xuất</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="workspace-header">
+          <div>
+            <p class="text-muted">Kho hàng</p>
+            <h1>Tổng quan</h1>
+            <p class="text-muted">
+              Xem tình hình kho hàng và sản phẩm mới cập nhật
+            </p>
+          </div>
+          <div class="workspace-actions">
+            <button class="ghost-btn" type="button" onclick="loadDashboard(true)">
+              <i class="ri-refresh-line"></i> Làm mới
+            </button>
+          </div>
+        </header>
+
+        <section class="search-panel">
+          <h3>Tìm kiếm sản phẩm</h3>
+          <p class="text-muted">Tra cứu nhanh sản phẩm hiện có</p>
+          
+          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div class="search-bar">
+              <i class="ri-search-2-line"></i>
+              <input id="search" placeholder="Tên sản phẩm..." />
+            </div>
+            
+            <div class="form-field" style="margin: 0;">
+              <div class="price-range-container">
+                <div class="price-range-header">
+                  <label style="font-size: 0.9rem; font-weight: 600; color: var(--text-dark); display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="ri-price-tag-3-line" style="color: var(--primary);"></i>
+                    <span>Khoảng giá</span>
+                  </label>
+                  <div id="priceRangeValue" class="price-range-display">
+                    <span class="price-value">0 ₫</span>
+                  </div>
+                </div>
+                <div class="price-range-wrapper">
+                  <input 
+                    type="range" 
+                    id="priceRange" 
+                    class="price-range-slider"
+                    min="0" 
+                    max="1000000000" 
+                    step="500000" 
+                    value="0"
+                    oninput="updatePriceRangeValue(this.value)"
+                  />
+                  <div class="price-range-labels">
+                    <span>0 ₫</span>
+                    <span>1 tỷ ₫</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="form-field" style="margin: 0;">
+              <label for="searchDescription" style="font-size: 0.85rem; margin-bottom: 0.25rem;">Từ khóa trong mô tả</label>
+              <input id="searchDescription" placeholder="Tìm trong mô tả sản phẩm..." />
+            </div>
+            
+            <button class="search-btn" type="button" onclick="searchProduct()">
+              <i class="ri-search-2-line"></i> 
+              <span>Tìm kiếm</span>
+            </button>
+          </div>
+          
+          <div id="searchResults" style="margin-top: 1.5rem;">
+            <div id="searchResultsCardView" class="products-grid" style="display: none;"></div>
+            <table class="inventory-table" id="searchResultsTable" style="display: none;">
+              <thead>
+                <tr>
+                  <th>Tên sản phẩm</th>
+                  <th>Giá</th>
+                  <th>Màu sắc</th>
+                  <th>Số lượng</th>
+                  <th>Mô tả</th>
+                </tr>
+              </thead>
+              <tbody id="searchResultsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="table-responsive">
+          <div class="view-toggle">
+            <button class="action-pill" id="tableViewBtn" onclick="switchView('table')" style="background: var(--primary); color: #fff;">
+              <i class="ri-table-line"></i> Bảng
+            </button>
+            <button class="action-pill" id="cardViewBtn" onclick="switchView('card')" style="background: var(--bg-alt); color: var(--text-dark);">
+              <i class="ri-grid-line"></i> Thẻ
+            </button>
+          </div>
+          <div id="productsCardView" class="products-grid" style="display: none;"></div>
+          <table class="inventory-table" id="productTable">
+            <thead>
+              <tr>
+                <th>Tên sản phẩm</th>
+                <th>Giá</th>
+                <th>Màu sắc</th>
+                <th>Số lượng</th>
+                <th>Mô tả</th>
+              </tr>
+            </thead>
+            <tbody id="productTableBody">
+              <tr>
+                <td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text-muted)">
+                  Đang tải dữ liệu...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+
+    <div id="appToast" class="app-toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const DEFAULT_API = "https://product-app-eight-sigma.vercel.app";
+      const isHttpContext = window.location.origin.startsWith("http");
+      const API = isHttpContext ? window.location.origin : DEFAULT_API;
+      const AUTH_STORAGE_KEY = "pm_user_session";
+      const currencyFormatter = new Intl.NumberFormat("vi-VN", {
+        style: "currency",
+        currency: "VND",
+        maximumFractionDigits: 0,
+      });
+
+      let toastTimer;
+      let authSession = null;
+      let authToken = "";
+
+      function showToast(message, type = "info") {
+        const toast = document.getElementById("appToast");
+        if (!toast) return;
+
+        toast.textContent = message;
+        toast.className = `app-toast ${type} show`;
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove("show");
+        }, 3200);
+      }
+
+      function logout() {
+        try {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+        } catch (err) {
+          console.warn("Không thể xoá session người dùng:", err);
+        }
+        window.location.replace("/");
+      }
+
+      function ensureAuthSession() {
+        try {
+          const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+          authSession = raw ? JSON.parse(raw) : null;
+          authToken = authSession?.token || "";
+        } catch (err) {
+          authSession = null;
+          authToken = "";
+        }
+
+        if (!authToken) {
+          showToast("Vui lòng đăng nhập để tiếp tục.", "error");
+          logout();
+        }
+      }
+
+      function renderNavbarUser() {
+        const badge = document.getElementById("navUserBadge");
+        const name = document.getElementById("navUserName");
+        const mail = document.getElementById("navUserMail");
+        if (!badge || !name || !mail || !authSession?.admin) return;
+
+        const initials = (authSession.admin.fullName || "Nhân viên")
+          .split(" ")
+          .map((part) => part.charAt(0).toUpperCase())
+          .slice(0, 2)
+          .join("");
+
+        badge.textContent = initials || "NV";
+        name.textContent = authSession.admin.fullName || "Nhân viên";
+        mail.textContent = authSession.admin.email || "employee@example.com";
+      }
+
+      function getAuthHeaders(extra = {}) {
+        const headers = { ...extra };
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        return headers;
+      }
+
+      async function requestWithAuth(url, options = {}) {
+        ensureAuthSession();
+        
+        let res;
+        try {
+          res = await fetch(url, {
+            ...options,
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json",
+              ...(options.headers || {}),
+            },
+          });
+        } catch (err) {
+          console.error("Network error:", err);
+          throw new Error("Không thể kết nối đến server. Vui lòng kiểm tra server có đang chạy không.");
+        }
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (err) {
+          data = null;
+        }
+
+        if (res.status === 401) {
+          showToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", "error");
+          logout();
+          throw new Error("Unauthorized");
+        }
+
+        if (!res.ok) {
+          throw new Error(data?.message || `Yêu cầu thất bại (${res.status}). Vui lòng thử lại.`);
+        }
+
+        return data;
+      }
+
+      function formatPrice(value) {
+        return currencyFormatter.format(Number(value) || 0);
+      }
+
+      function displayText(value, fallback = "Không rõ") {
+        if (value === null || value === undefined) return fallback;
+        const text = String(value).trim();
+        return text.length ? text : fallback;
+      }
+
+      function getProductName(product = {}) {
+        return (
+          product.productName ||
+          product.name ||
+          product.title ||
+          product.product_title ||
+          ""
+        );
+      }
+
+      let currentView = localStorage.getItem("productView") || "table";
+
+      function switchView(view) {
+        currentView = view;
+        localStorage.setItem("productView", view);
+
+        const tableView = document.getElementById("productTable");
+        const cardView = document.getElementById("productsCardView");
+        const tableBtn = document.getElementById("tableViewBtn");
+        const cardBtn = document.getElementById("cardViewBtn");
+
+        if (view === "table") {
+          if (tableView) tableView.style.display = "table";
+          if (cardView) cardView.style.display = "none";
+          if (tableBtn) {
+            tableBtn.style.background = "var(--primary)";
+            tableBtn.style.color = "#fff";
+          }
+          if (cardBtn) {
+            cardBtn.style.background = "var(--bg-alt)";
+            cardBtn.style.color = "var(--text-dark)";
+          }
+        } else {
+          if (tableView) tableView.style.display = "none";
+          if (cardView) cardView.style.display = "grid";
+          if (tableBtn) {
+            tableBtn.style.background = "var(--bg-alt)";
+            tableBtn.style.color = "var(--text-dark)";
+          }
+          if (cardBtn) {
+            cardBtn.style.background = "var(--primary)";
+            cardBtn.style.color = "#fff";
+          }
+        }
+
+        // Render lại khi chuyển view
+        if (view === "card" && window.currentProducts) {
+          renderCards(window.currentProducts);
+        } else if (view === "table" && window.currentProducts) {
+          renderProductTable(window.currentProducts);
+        }
+
+        // Cập nhật kết quả tìm kiếm nếu có
+        const searchResults = document.getElementById("searchResults");
+        if (searchResults && searchResults.style.display === "block") {
+          const searchResultsBody = document.getElementById("searchResultsBody");
+          if (searchResultsBody && searchResultsBody.innerHTML.trim() !== "") {
+            // Có kết quả tìm kiếm, cần render lại theo view mới
+            const searchInput = document.getElementById("search");
+            if (searchInput) {
+              searchProduct();
+            }
+          }
+        }
+      }
+
+      function renderCards(products = []) {
+        const cardContainer = document.getElementById("productsCardView");
+        if (!cardContainer) return;
+
+        if (!products.length) {
+          cardContainer.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);">Chưa có sản phẩm nào.</div>';
+          return;
+        }
+
+        cardContainer.innerHTML = products
+          .map(
+            (product) => `
+            <div class="product-card">
+              <div class="product-card-image ${product.imageUrl ? "" : "no-image"}">
+                ${product.imageUrl ? `<img src="${product.imageUrl}" alt="${displayText(getProductName(product))}" loading="lazy" />` : `<i class="ri-image-line" style="font-size: 3rem;"></i>`}
+              </div>
+              <div class="product-card-body">
+                <h3 class="product-card-title">${displayText(getProductName(product), "Không rõ tên")}</h3>
+                <div class="product-card-price">${formatPrice(product.price)}</div>
+                <div class="product-card-meta">
+                  <div class="product-card-meta-item">
+                    <i class="ri-palette-line"></i>
+                    <span class="color-pill">
+                      <span class="color-dot" style="background:${product.color || "#475569"}"></span>
+                      ${displayText(product.color, "Không rõ")}
+                    </span>
+                  </div>
+                  <div class="product-card-meta-item">
+                    <i class="ri-stack-line"></i>
+                    <span>Số lượng: <strong>${product.quantity || 0}</strong></span>
+                  </div>
+                </div>
+                ${product.description ? `<p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${product.description}</p>` : ""}
+              </div>
+            </div>`
+          )
+          .join("");
+      }
+
+      function updatePriceRangeValue(value) {
+        const display = document.getElementById("priceRangeValue");
+        if (display) {
+          const priceValue = display.querySelector(".price-value");
+          if (priceValue) {
+            priceValue.textContent = formatPrice(value);
+          }
+        }
+      }
+
+      async function searchProduct() {
+        const name = document.getElementById("search").value.trim();
+        const priceRange = document.getElementById("priceRange");
+        const maxPrice = priceRange ? priceRange.value : "0";
+        const description = document.getElementById("searchDescription").value.trim();
+        
+        const searchResults = document.getElementById("searchResults");
+        const searchResultsBody = document.getElementById("searchResultsBody");
+        const searchResultsTable = document.getElementById("searchResultsTable");
+        const searchResultsCardView = document.getElementById("searchResultsCardView");
+
+        // Kiểm tra nếu không có điều kiện tìm kiếm nào
+        if (!name && maxPrice === "0" && !description) {
+          searchResults.style.display = "none";
+          showToast("Vui lòng nhập ít nhất một điều kiện tìm kiếm.", "info");
+          return;
+        }
+
+        try {
+          // Xây dựng query string
+          const params = new URLSearchParams();
+          if (name) params.append("name", name);
+          // Tìm từ 0 VNĐ đến giá trị được chọn
+          if (maxPrice && maxPrice !== "0") {
+            params.append("minPrice", "0");
+            params.append("maxPrice", maxPrice);
+          }
+          if (description) params.append("description", description);
+          
+          const data = await requestWithAuth(
+            `${API}/search?${params.toString()}`
+          );
+          
+          if (data && data.length > 0) {
+            searchResults.style.display = "block";
+            
+            // Hiển thị theo view hiện tại
+            if (currentView === "card") {
+              searchResultsTable.style.display = "none";
+              searchResultsCardView.style.display = "grid";
+              renderSearchResultsCards(data);
+            } else {
+              searchResultsCardView.style.display = "none";
+              searchResultsTable.style.display = "table";
+              searchResultsBody.innerHTML = data
+                .map(
+                  (product) => `
+                  <tr>
+                    <td>
+                      <strong>${displayText(getProductName(product), "Không rõ tên")}</strong>
+                    </td>
+                    <td>${formatPrice(product.price)}</td>
+                    <td>
+                      <span class="color-pill">
+                        <span
+                          class="color-dot"
+                          style="background:${product.color || "#475569"}"
+                        ></span>
+                        ${displayText(product.color, "Không rõ")}
+                      </span>
+                    </td>
+                    <td><strong>${product.quantity || 0}</strong></td>
+                    <td>${displayText(product.description, "Chưa có mô tả")}</td>
+                  </tr>`
+                )
+                .join("");
+            }
+            
+            showToast(`Tìm thấy ${data.length} sản phẩm.`, "success");
+          } else {
+            searchResults.style.display = "block";
+            searchResultsTable.style.display = "table";
+            searchResultsCardView.style.display = "none";
+            searchResultsBody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text-muted)">Không tìm thấy sản phẩm nào.</td></tr>';
+            showToast("Không tìm thấy sản phẩm nào.", "info");
+          }
+        } catch (error) {
+          console.error("Search error:", error);
+          showToast("Không thể tìm kiếm sản phẩm.", "error");
+          searchResults.style.display = "none";
+        }
+      }
+
+      function renderSearchResultsCards(products = []) {
+        const cardContainer = document.getElementById("searchResultsCardView");
+        if (!cardContainer) return;
+
+        if (!products.length) {
+          cardContainer.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--text-muted);">Không tìm thấy sản phẩm nào.</div>';
+          return;
+        }
+
+        cardContainer.innerHTML = products
+          .map(
+            (product) => `
+            <div class="product-card">
+              <div class="product-card-image ${product.imageUrl ? "" : "no-image"}">
+                ${product.imageUrl ? `<img src="${product.imageUrl}" alt="${displayText(getProductName(product))}" loading="lazy" />` : `<i class="ri-image-line" style="font-size: 3rem;"></i>`}
+              </div>
+              <div class="product-card-body">
+                <h3 class="product-card-title">${displayText(getProductName(product), "Không rõ tên")}</h3>
+                <div class="product-card-price">${formatPrice(product.price)}</div>
+                <div class="product-card-meta">
+                  <div class="product-card-meta-item">
+                    <i class="ri-palette-line"></i>
+                    <span class="color-pill">
+                      <span class="color-dot" style="background:${product.color || "#475569"}"></span>
+                      ${displayText(product.color, "Không rõ")}
+                    </span>
+                  </div>
+                  <div class="product-card-meta-item">
+                    <i class="ri-stack-line"></i>
+                    <span>Số lượng: <strong>${product.quantity || 0}</strong></span>
+                  </div>
+                </div>
+                ${product.description ? `<p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${product.description}</p>` : ""}
+              </div>
+            </div>`
+          )
+          .join("");
+      }
+
+      function renderProductTable(products = []) {
+        const tbody = document.getElementById("productTableBody");
+        if (!tbody) return;
+
+        if (currentView === "card") {
+          renderCards(products);
+          return;
+        }
+
+        if (!products.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text-muted)">Chưa có sản phẩm nào.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = products
+          .map(
+            (product) => `
+            <tr>
+              <td>
+                <strong>${displayText(getProductName(product), "Không rõ tên")}</strong>
+              </td>
+              <td>${formatPrice(product.price)}</td>
+              <td>
+                <span class="color-pill">
+                  <span
+                    class="color-dot"
+                    style="background:${product.color || "#475569"}"
+                  ></span>
+                  ${displayText(product.color, "Không rõ")}
+                </span>
+              </td>
+              <td><strong>${product.quantity || 0}</strong></td>
+              <td>${displayText(product.description, "Chưa có mô tả")}</td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      async function loadDashboard(showToastOnSuccess = false) {
+        console.log("🔄 Đang tải dashboard từ:", `${API}/products`);
+        try {
+          const data = await requestWithAuth(`${API}/products`);
+          console.log("✅ Dữ liệu đã tải thành công:", data);
+          window.currentProducts = data;
+          renderProductTable(data);
+          if (showToastOnSuccess) {
+            showToast("Đã tải dữ liệu tổng quan.", "success");
+          }
+        } catch (error) {
+          console.error("❌ Dashboard load error:", error);
+          const errorMessage = error.message || "Không thể tải dữ liệu tổng quan.";
+          showToast(errorMessage, "error");
+          
+          const tbody = document.getElementById("productTableBody");
+          if (tbody) {
+            tbody.innerHTML =
+              '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:var(--text-muted)">Không thể tải dữ liệu. Vui lòng thử lại.</td></tr>';
+          }
+        }
+      }
+
+      function toggleSidebar() {
+        const sidebar = document.getElementById("sidebar");
+        if (!sidebar) return;
+
+        sidebar.classList.toggle("collapsed");
+        const isCollapsed = sidebar.classList.contains("collapsed");
+        localStorage.setItem("sidebarCollapsed", isCollapsed ? "true" : "false");
+      }
+
+      function initSidebar() {
+        const sidebar = document.getElementById("sidebar");
+        if (!sidebar) return;
+
+        const savedState = localStorage.getItem("sidebarCollapsed");
+        if (savedState === "true") {
+          sidebar.classList.add("collapsed");
+        }
+      }
+
+      ensureAuthSession();
+      renderNavbarUser();
+      initSidebar();
+      
+      // Khởi tạo view từ localStorage
+      const savedView = localStorage.getItem("productView") || "table";
+      switchView(savedView);
+      
+      // Event listener cho phím Enter trong ô tìm kiếm
+      const searchInput = document.getElementById("search");
+      const searchDescription = document.getElementById("searchDescription");
+      if (searchInput) {
+        searchInput.addEventListener("keyup", (event) => {
+          if (event.key === "Enter") {
+            searchProduct();
+          }
+        });
+      }
+      if (searchDescription) {
+        searchDescription.addEventListener("keyup", (event) => {
+          if (event.key === "Enter") {
+            searchProduct();
+          }
+        });
+      }
+      
+      window.addEventListener("load", () => {
+        loadDashboard(false);
+      });
+    </script>
+  </body>
+</html>
+

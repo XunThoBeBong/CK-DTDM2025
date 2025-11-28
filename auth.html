@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no"
+    />
+    <title>Đăng nhập / Đăng ký</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css"
+    />
+    <script>
+      (function redirectIfLoggedIn() {
+        if (typeof window === "undefined") return;
+        try {
+          const raw = localStorage.getItem("pm_user_session");
+          if (!raw) return;
+          const session = JSON.parse(raw);
+          if (session?.token) {
+            window.location.replace("/dashboard");
+          }
+        } catch (err) {
+          console.warn("Không thể kiểm tra session hiện tại:", err);
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --card: rgba(15, 23, 42, 0.78);
+        --card-light: rgba(255, 255, 255, 0.04);
+        --primary: #6366f1;
+        --primary-dark: #4f46e5;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --border: rgba(148, 163, 184, 0.25);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        min-height: 100vh;
+        margin: 0;
+        background: radial-gradient(circle at top, #1d2b55, #0f172a 60%);
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      .auth-shell {
+        width: min(1100px, 100%);
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 2rem;
+      }
+
+      .hero-card,
+      .form-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 36px;
+        padding: clamp(1.75rem, 3vw, 3rem);
+        backdrop-filter: blur(24px);
+        box-shadow: 0 40px 90px rgba(10, 16, 45, 0.55);
+      }
+
+      .hero-card {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .hero-card::before,
+      .hero-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle, rgba(99, 102, 241, 0.18), transparent);
+        transform: translate(-30%, -30%);
+        opacity: 0.8;
+      }
+
+      .hero-card::after {
+        transform: translate(30%, 30%);
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.15), transparent);
+      }
+
+      .hero-content {
+        position: relative;
+        z-index: 1;
+      }
+
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: rgba(99, 102, 241, 0.15);
+        border: 1px solid rgba(99, 102, 241, 0.3);
+        padding: 0.35rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: var(--text);
+        margin-bottom: 1rem;
+      }
+
+      .hero-card h1 {
+        font-size: clamp(2rem, 4vw, 3rem);
+        margin-bottom: 1rem;
+      }
+
+      .hero-card p {
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .feature-list {
+        margin-top: 2rem;
+        display: grid;
+        gap: 1rem;
+      }
+
+      .feature-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+
+      .feature-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 16px;
+        background: var(--card-light);
+        border: 1px solid var(--border);
+        display: grid;
+        place-items: center;
+        color: var(--primary);
+        font-size: 1.3rem;
+      }
+
+      .form-card h2 {
+        margin: 0 0 0.5rem;
+      }
+
+      .form-card p {
+        margin: 0 0 2rem;
+        color: var(--muted);
+      }
+
+      .toggle-group {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        background: var(--card-light);
+        border-radius: 999px;
+        padding: 0.3rem;
+        margin-bottom: 2rem;
+        border: 1px solid var(--border);
+      }
+
+      .toggle-btn {
+        border: none;
+        border-radius: 999px;
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.25s ease;
+      }
+
+      .toggle-btn.active {
+        background: #fff;
+        color: #0f172a;
+        box-shadow: 0 6px 25px rgba(99, 102, 241, 0.22);
+      }
+
+      form {
+        display: none;
+      }
+
+      form.active {
+        display: grid;
+        gap: 1.2rem;
+      }
+
+      label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin-bottom: 0.4rem;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+      }
+
+      input {
+        border-radius: 18px;
+        border: 1px solid transparent;
+        background: rgba(15, 23, 42, 0.65);
+        color: var(--text);
+        padding: 0.95rem 1.1rem;
+        font-size: 1rem;
+        transition: border 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      }
+
+      .role-select {
+        border-radius: 18px;
+        border: 1px solid transparent;
+        background: rgba(15, 23, 42, 0.65);
+        color: var(--text);
+        padding: 0.95rem 1.1rem;
+        font-size: 1rem;
+        transition: border 0.2s ease, box-shadow 0.2s ease;
+        cursor: pointer;
+      }
+
+      .role-select:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      }
+
+      .auth-btn {
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        border: none;
+        color: #fff;
+        font-weight: 600;
+        border-radius: 18px;
+        padding: 0.95rem;
+        margin-top: 0.8rem;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+      }
+
+      .auth-btn:hover {
+        transform: translateY(-2px);
+      }
+
+      .hint {
+        font-size: 0.85rem;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .hint a {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        background: #0f172a;
+        color: #fff;
+        padding: 1rem 1.25rem;
+        border-radius: 16px;
+        box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(16px);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+        z-index: 99;
+      }
+
+      .toast.show {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+
+      .toast.success {
+        background: #16a34a;
+      }
+
+      .toast.error {
+        background: #dc2626;
+      }
+
+      @media (max-width: 768px) {
+        body {
+          padding: 1.5rem;
+        }
+        .auth-shell {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="auth-shell">
+      <section class="hero-card">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <i class="ri-shield-check-line"></i>
+            Bảo mật cấp doanh nghiệp
+          </div>
+          <h1>Đồng bộ sản phẩm an toàn & thuận tiện</h1>
+          <p>
+            Tạo tài khoản để lưu trữ danh sách sản phẩm trên đám mây, phân quyền
+            truy cập cho đội ngũ và theo dõi mọi hoạt động ngay trên trình duyệt.
+          </p>
+          <div class="feature-list">
+            <div class="feature-item">
+              <div class="feature-icon">
+                <i class="ri-lock-star-line"></i>
+              </div>
+              <div>
+                <h4>Đa lớp bảo mật</h4>
+                <p>Mật khẩu băm, token JWT, bảo vệ CSRF.</p>
+              </div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-icon">
+                <i class="ri-smartphone-line"></i>
+              </div>
+              <div>
+                <h4>Trải nghiệm đa nền tảng</h4>
+                <p>Đăng nhập từ desktop, tablet hay di động đều mượt mà.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2>Chào mừng trở lại 👋</h2>
+        <p>Đăng nhập hoặc tạo tài khoản mới để quản lý sản phẩm.</p>
+
+        <div class="toggle-group" role="tablist">
+          <button class="toggle-btn active" data-target="loginForm">
+            Đăng nhập
+          </button>
+          <button class="toggle-btn" data-target="registerForm">
+            Đăng ký
+          </button>
+        </div>
+
+        <form id="loginForm" class="active" autocomplete="on">
+          <div class="field">
+            <label for="loginEmail">Email</label>
+            <input
+              type="email"
+              id="loginEmail"
+              placeholder="you@email.com"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Mật khẩu</label>
+            <input
+              type="password"
+              id="loginPassword"
+              placeholder="••••••••"
+              required
+              minlength="6"
+            />
+          </div>
+          <button class="auth-btn" type="submit">Đăng nhập</button>
+        </form>
+
+        <form id="registerForm" autocomplete="on">
+          <div class="field">
+            <label for="fullName">Họ và tên</label>
+            <input
+              type="text"
+              id="fullName"
+              placeholder="Nguyễn Văn A"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="registerEmail">Email</label>
+            <input
+              type="email"
+              id="registerEmail"
+              placeholder="you@email.com"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="registerPassword">Mật khẩu</label>
+            <input
+              type="password"
+              id="registerPassword"
+              placeholder="Tối thiểu 6 ký tự"
+              minlength="6"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="confirmPassword">Xác nhận mật khẩu</label>
+            <input
+              type="password"
+              id="confirmPassword"
+              placeholder="Nhập lại mật khẩu"
+              minlength="6"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="userRole">Vai trò</label>
+            <select id="userRole" class="role-select" required>
+              <option value="employee">Nhân viên kho</option>
+              <option value="admin">Manager (Quản lý)</option>
+            </select>
+          </div>
+          <button class="auth-btn" type="submit">Tạo tài khoản</button>
+        </form>
+      </section>
+    </main>
+
+    <div id="authToast" class="toast" role="status"></div>
+
+    <script>
+      const DEFAULT_API = "https://product-app-eight-sigma.vercel.app";
+      const isHttpContext = window.location.origin.startsWith("http");
+      const API = isHttpContext ? window.location.origin : DEFAULT_API;
+      const AUTH_KEY = "pm_user_session";
+
+      const toggles = document.querySelectorAll(".toggle-btn");
+      const forms = document.querySelectorAll("form");
+      const toast = document.getElementById("authToast");
+
+      toggles.forEach((toggle) => {
+        toggle.addEventListener("click", () => {
+          toggles.forEach((btn) => btn.classList.remove("active"));
+          toggle.classList.add("active");
+
+          forms.forEach((form) => form.classList.remove("active"));
+          document
+            .getElementById(toggle.dataset.target)
+            .classList.add("active");
+        });
+      });
+
+      function showToast(message, type = "info") {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.className = `toast ${type} show`;
+        setTimeout(() => toast.classList.remove("show"), 3200);
+      }
+
+      function persistSession(payload = {}) {
+        try {
+          localStorage.setItem(
+            AUTH_KEY,
+            JSON.stringify({ ...payload, timestamp: Date.now() })
+          );
+        } catch (err) {
+          console.warn("Không thể lưu thông tin đăng nhập:", err);
+        }
+      }
+
+      function handleAuthSuccess(payload = {}, options = {}) {
+        persistSession(payload);
+        showToast(options.message || "Đăng nhập thành công!", "success");
+
+        setTimeout(() => {
+          // Redirect dựa trên role hoặc redirectPath trong options
+          const redirectPath = options.redirectPath || (payload.role === "employee" ? "/employee-dashboard" : "/dashboard");
+          window.location.href = redirectPath;
+        }, options.delay ?? 800);
+      }
+
+      async function authRequest(path, payload) {
+        const endpoint = `${API}${path}`;
+
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.message || "Không thể xử lý yêu cầu.");
+          }
+
+          return data;
+        } catch (error) {
+          console.error("Auth request error:", error);
+          showToast(error.message || "Đã xảy ra lỗi. Vui lòng thử lại.", "error");
+          throw error;
+        }
+      }
+
+      document
+        .getElementById("loginForm")
+        .addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const email = document.getElementById("loginEmail").value.trim();
+          const password = document
+            .getElementById("loginPassword")
+            .value.trim();
+
+          if (!email || !password) {
+            showToast("Vui lòng nhập đầy đủ thông tin.", "error");
+            return;
+          }
+
+          try {
+            const data = await authRequest("/auth/login", { email, password });
+            // Redirect dựa trên role
+            const userRole = data.admin?.role || "employee";
+            const redirectPath = userRole === "employee" ? "/employee-dashboard" : "/dashboard";
+            
+            handleAuthSuccess(
+              { token: data.token, admin: data.admin, role: userRole },
+              { message: data.message, redirectPath }
+            );
+          } catch (error) {
+            // lỗi đã được xử lý trong authRequest
+          }
+        });
+
+      document
+        .getElementById("registerForm")
+        .addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const fullName = document.getElementById("fullName").value.trim();
+          const email = document.getElementById("registerEmail").value.trim();
+          const password = document
+            .getElementById("registerPassword")
+            .value.trim();
+          const confirmPassword = document
+            .getElementById("confirmPassword")
+            .value.trim();
+          const role = document.getElementById("userRole").value;
+
+          if (!fullName || !email || !password) {
+            showToast("Vui lòng nhập đầy đủ thông tin.", "error");
+            return;
+          }
+
+          if (password !== confirmPassword) {
+            showToast("Mật khẩu xác nhận không khớp.", "error");
+            return;
+          }
+
+          try {
+            const data = await authRequest("/auth/register", {
+              fullName,
+              email,
+              password,
+              role,
+            });
+            handleAuthSuccess(
+              { token: data.token, admin: data.admin },
+              { message: data.message }
+            );
+          } catch (error) {
+            // lỗi đã được hiển thị
+          }
+        });
+    </script>
+  </body>
+</html>
+
