@@ -63,14 +63,56 @@ if (!mongoUri) {
   process.exit(1);
 }
 
-// 🧩 Kết nối MongoDB
+// 🧩 Kết nối MongoDB (tối ưu cho serverless/Vercel)
+const mongooseOptions = {
+  serverSelectionTimeoutMS: 5000, // Timeout sau 5 giây
+  socketTimeoutMS: 45000, // Socket timeout 45 giây
+  connectTimeoutMS: 30000, // Connection timeout 30 giây
+  maxPoolSize: 10, // Giới hạn connection pool
+  minPoolSize: 1,
+  maxIdleTimeMS: 30000,
+  retryWrites: true,
+  w: 'majority',
+};
+
+// Kết nối MongoDB với error handling tốt hơn
 mongoose
-  .connect(mongoUri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
+  .connect(mongoUri, mongooseOptions)
+  .then(() => {
+    console.log("✅ Connected to MongoDB");
+    // Kiểm tra connection state
+    console.log("MongoDB connection state:", mongoose.connection.readyState);
   })
-  .then(() => console.log("✅ Connected to MongoDB"))
-  .catch((err) => console.error("❌ MongoDB connection error:", err));
+  .catch((err) => {
+    console.error("❌ MongoDB connection error:", err);
+    console.error("MongoDB URI (first 20 chars):", mongoUri?.substring(0, 20));
+    // Không exit process trên Vercel, để function có thể retry
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("⚠️ Continuing without MongoDB connection (development mode)");
+    }
+  });
+
+// Xử lý connection events
+mongoose.connection.on('connected', () => {
+  console.log('✅ Mongoose connected to MongoDB');
+});
+
+mongoose.connection.on('error', (err) => {
+  console.error('❌ Mongoose connection error:', err);
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('⚠️ Mongoose disconnected from MongoDB');
+});
+
+// Đảm bảo connection được đóng khi process kết thúc (quan trọng cho serverless)
+if (typeof process !== 'undefined') {
+  process.on('SIGINT', async () => {
+    await mongoose.connection.close();
+    console.log('MongoDB connection closed through app termination');
+    process.exit(0);
+  });
+}
 
 // 🧱 Schema & Model
 const productSchema = new mongoose.Schema(
@@ -215,8 +257,61 @@ app.post("/auth/register", async (req, res) => {
   }
 });
 
+// Helper function để đảm bảo MongoDB connection sẵn sàng
+async function ensureMongoConnection() {
+  if (mongoose.connection.readyState === 1) {
+    return true; // Đã connected
+  }
+  
+  if (mongoose.connection.readyState === 0) {
+    // Chưa connected, thử kết nối lại
+    try {
+      await mongoose.connect(process.env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 5000,
+        socketTimeoutMS: 45000,
+        connectTimeoutMS: 30000,
+        maxPoolSize: 10,
+        minPoolSize: 1,
+      });
+      return true;
+    } catch (err) {
+      console.error("❌ Failed to reconnect to MongoDB:", err);
+      return false;
+    }
+  }
+  
+  // Đang connecting (readyState = 2) hoặc disconnecting (readyState = 3)
+  // Đợi một chút rồi kiểm tra lại
+  return new Promise((resolve) => {
+    const checkConnection = () => {
+      if (mongoose.connection.readyState === 1) {
+        resolve(true);
+      } else if (mongoose.connection.readyState === 0) {
+        // Disconnected, thử reconnect
+        mongoose.connect(process.env.MONGODB_URI, {
+          serverSelectionTimeoutMS: 5000,
+          socketTimeoutMS: 45000,
+          connectTimeoutMS: 30000,
+        }).then(() => resolve(true)).catch(() => resolve(false));
+      } else {
+        // Đang connecting, đợi thêm
+        setTimeout(checkConnection, 100);
+      }
+    };
+    setTimeout(checkConnection, 100);
+  });
+}
+
 app.post("/auth/login", async (req, res) => {
   try {
+    // Đảm bảo MongoDB connection sẵn sàng
+    const isConnected = await ensureMongoConnection();
+    if (!isConnected) {
+      return res.status(503).json({ 
+        message: "Không thể kết nối đến database. Vui lòng thử lại sau." 
+      });
+    }
+
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -614,7 +709,8 @@ app.post("/export", authMiddleware, employeeMiddleware, async (req, res) => {
 // 🚀 Khởi động server
 const PORT = process.env.PORT || 5000;
 
-if (process.env.NODE_ENV !== "test") {
+// Chỉ chạy server khi không phải trên Vercel (development)
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`🚀 Server đang chạy tại http://localhost:${PORT}`);
   });
