@@ -138,8 +138,9 @@ const adminSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const Product = mongoose.model("Product", productSchema);
-const Admin = mongoose.model("Admin", adminSchema);
+// Specify collection name explicitly để tránh lỗi khi database có collection name khác
+const Product = mongoose.model("Product", productSchema, "products");
+const Admin = mongoose.model("Admin", adminSchema, "admins");
 
 const sanitizeAdmin = (adminDoc) => ({
   id: adminDoc._id,
@@ -488,11 +489,116 @@ app.post("/upload", authMiddleware, managerMiddleware, upload.single("image"), a
 // 3️⃣ Lấy toàn bộ sản phẩm
 app.get("/products", authMiddleware, async (req, res) => {
   try {
-    const products = await Product.find();
-    res.json(products);
+    // Đảm bảo MongoDB connection sẵn sàng
+    const isConnected = await ensureMongoConnection();
+    if (!isConnected) {
+      return res.status(503).json({ 
+        message: "Không thể kết nối đến database. Vui lòng thử lại sau." 
+      });
+    }
+
+    // Log thông tin database connection
+    console.log("📊 Database info:", {
+      dbName: mongoose.connection.db?.databaseName,
+      readyState: mongoose.connection.readyState,
+      host: mongoose.connection.host,
+    });
+
+    // Thử query với nhiều collection names khác nhau
+    const db = mongoose.connection.db;
+    const collections = await db.listCollections().toArray();
+    const collectionNames = collections.map(c => c.name);
+    console.log("📋 Available collections:", collectionNames);
+
+    // Tìm collection name phù hợp (products, product, sanpham, etc.)
+    let products = [];
+    const possibleCollectionNames = ["products", "product", "sanpham", "Product", "Products"];
+    let foundCollection = null;
+    
+    for (const collName of possibleCollectionNames) {
+      if (collectionNames.includes(collName)) {
+        foundCollection = collName;
+        console.log(`✅ Found collection: ${collName}`);
+        break;
+      }
+    }
+
+    if (foundCollection) {
+      // Query từ collection đã tìm thấy (raw MongoDB query)
+      const rawProducts = await db.collection(foundCollection).find({}).toArray();
+      console.log(`📦 Querying from collection: ${foundCollection}, found ${rawProducts.length} documents`);
+      
+      // Convert MongoDB documents sang format Mongoose (convert ObjectId, etc.)
+      products = rawProducts.map(doc => {
+        const converted = { ...doc };
+        if (doc._id) {
+          converted._id = doc._id.toString ? doc._id.toString() : doc._id;
+        }
+        return converted;
+      });
+    } else {
+      // Thử dùng model Product (mặc định)
+      console.log("⚠️ Collection name not found in list, using Product model");
+      products = await Product.find().lean();
+    }
+    
+    console.log("📦 Products found:", products.length);
+    if (products.length > 0) {
+      console.log("📦 Sample product (raw):", JSON.stringify(products[0], null, 2));
+      console.log("📦 Product fields:", Object.keys(products[0]));
+    }
+    
+    // Đảm bảo trả về array, ngay cả khi rỗng
+    if (!Array.isArray(products)) {
+      console.warn("⚠️ Products query không trả về array, trả về array rỗng");
+      return res.json([]);
+    }
+    
+    // Map dữ liệu để đảm bảo format đúng (xử lý trường hợp field names khác)
+    const mappedProducts = products.map(p => {
+      // Helper function để lấy giá trị với fallback
+      const getValue = (obj, ...keys) => {
+        for (const key of keys) {
+          if (obj[key] !== null && obj[key] !== undefined && obj[key] !== "") {
+            return obj[key];
+          }
+        }
+        return keys[keys.length - 1] === "" ? "" : (keys[keys.length - 1] || null);
+      };
+
+      return {
+        _id: p._id,
+        // Database mới dùng 'name' thay vì 'productName'
+        productName: getValue(p, "name", "productName", "product_name", "title") || "Không rõ tên",
+        price: Number(p.price) || Number(p.gia) || Number(p.gia_ban) || 0,
+        // Database mới không có 'color', dùng fallback
+        color: getValue(p, "color", "colors", "mau", "categoryName") || "Không rõ",
+        description: getValue(p, "description", "desc", "mo_ta", "") || "",
+        // Database mới dùng 'stock' thay vì 'quantity'
+        quantity: Number(p.stock) || Number(p.quantity) || Number(p.qty) || Number(p.so_luong) || 0,
+        // Database mới dùng 'categoryName' thay vì 'category'
+        category: getValue(p, "categoryName", "category", "categories", "loai", "") || "",
+        imageUrl: getValue(p, "imageUrl", "image_url", "image", "") || "",
+        createdAt: p.createdAt || p.created_at || p.created || new Date(),
+        updatedAt: p.updatedAt || p.updated_at || p.updated || new Date(),
+        // Giữ lại các fields mới từ database
+        status: p.status,
+        inStock: p.inStock,
+        rating: p.rating,
+        ratingCount: p.ratingCount,
+      };
+    });
+    
+    console.log("📦 Mapped products sample:", JSON.stringify(mappedProducts[0] || {}, null, 2));
+    
+    res.json(mappedProducts);
   } catch (err) {
     console.error("❌ Lỗi khi lấy danh sách sản phẩm:", err);
-    res.status(500).json({ message: "Lỗi server khi tải danh sách sản phẩm." });
+    console.error("❌ Error stack:", err.stack);
+    res.status(500).json({ 
+      message: "Lỗi server khi tải danh sách sản phẩm.",
+      error: process.env.NODE_ENV === "development" ? err.message : undefined
+    });
   }
 });
 

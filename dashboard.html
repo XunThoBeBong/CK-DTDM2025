@@ -1016,39 +1016,45 @@
       }
 
       function updateMetrics(products = []) {
-        const totalEl = document.getElementById("overviewTotal");
-        const avgEl = document.getElementById("overviewAvg");
-        const valueEl = document.getElementById("overviewValue");
+        try {
+          const totalEl = document.getElementById("overviewTotal");
+          const avgEl = document.getElementById("overviewAvg");
+          const valueEl = document.getElementById("overviewValue");
 
-        if (!totalEl || !avgEl || !valueEl) return;
+          if (!totalEl || !avgEl || !valueEl) return;
 
-        if (!products.length) {
-          totalEl.textContent = "0";
-          avgEl.textContent = "0 ₫";
-          valueEl.textContent = "0 ₫";
-          updateHighlightProduct([]);
-          return;
+          if (!Array.isArray(products) || !products.length) {
+            totalEl.textContent = "0";
+            avgEl.textContent = "0 ₫";
+            valueEl.textContent = "0 ₫";
+            updateHighlightProduct([]);
+            return;
+          }
+
+          const validProducts = products.filter(p => p && typeof p === 'object');
+
+          const totalQuantity = validProducts.reduce(
+            (sum, product) => sum + (Number(product.quantity) || 0),
+            0
+          );
+          totalEl.textContent = totalQuantity;
+
+          const totalPrice = validProducts.reduce(
+            (sum, product) => sum + (Number(product.price) || 0),
+            0
+          );
+          avgEl.textContent = formatPrice(validProducts.length > 0 ? totalPrice / validProducts.length : 0);
+          
+          const totalValue = validProducts.reduce(
+            (sum, product) => sum + (Number(product.price) || 0) * (Number(product.quantity) || 0),
+            0
+          );
+          valueEl.textContent = formatPrice(totalValue);
+
+          updateHighlightProduct(validProducts);
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật metrics:", error);
         }
-
-        const totalQuantity = products.reduce(
-          (sum, product) => sum + (Number(product.quantity) || 0),
-          0
-        );
-        totalEl.textContent = totalQuantity;
-
-        const totalPrice = products.reduce(
-          (sum, product) => sum + (Number(product.price) || 0),
-          0
-        );
-        avgEl.textContent = formatPrice(totalPrice / products.length);
-        
-        const totalValue = products.reduce(
-          (sum, product) => sum + (Number(product.price) || 0) * (Number(product.quantity) || 0),
-          0
-        );
-        valueEl.textContent = formatPrice(totalValue);
-
-        updateHighlightProduct(products);
       }
 
       function displayText(value, fallback = "Không rõ") {
@@ -1068,37 +1074,51 @@
       }
 
       function renderRecentProducts(products = []) {
-        const container = document.getElementById("recentProducts");
-        if (!container) return;
+        try {
+          const container = document.getElementById("recentProducts");
+          if (!container) return;
 
-        if (!products.length) {
-          container.innerHTML = '<li class="text-muted">Chưa có dữ liệu.</li>';
-          return;
-        }
-
-        const toTimestamp = (item) => {
-          if (item?.createdAt) return new Date(item.createdAt).getTime();
-          if (item?.created_at) return new Date(item.created_at).getTime();
-          if (item?._id) {
-            // Fallback: sử dụng ObjectId timestamp nếu có
-            try {
-              const idStr = item._id.toString();
-              if (idStr.length === 24) {
-                const timestamp = parseInt(idStr.substring(0, 8), 16) * 1000;
-                return timestamp;
-              }
-            } catch (e) {}
+          if (!Array.isArray(products) || !products.length) {
+            container.innerHTML = '<li class="text-muted">Chưa có dữ liệu.</li>';
+            return;
           }
-          return 0;
-        };
 
-        const latest = [...products]
-          .sort((a, b) => toTimestamp(b) - toTimestamp(a))
-          .slice(0, 5);
+          const toTimestamp = (item) => {
+            if (!item || typeof item !== 'object') return 0;
+            if (item?.createdAt) {
+              const date = new Date(item.createdAt);
+              if (!isNaN(date.getTime())) return date.getTime();
+            }
+            if (item?.created_at) {
+              const date = new Date(item.created_at);
+              if (!isNaN(date.getTime())) return date.getTime();
+            }
+            if (item?._id) {
+              // Fallback: sử dụng ObjectId timestamp nếu có
+              try {
+                const idStr = item._id.toString();
+                if (idStr.length === 24) {
+                  const timestamp = parseInt(idStr.substring(0, 8), 16) * 1000;
+                  return timestamp;
+                }
+              } catch (e) {}
+            }
+            return 0;
+          };
 
-        container.innerHTML = latest
-          .map(
-            (product) => `
+          const latest = [...products]
+            .filter(p => p && typeof p === 'object')
+            .sort((a, b) => toTimestamp(b) - toTimestamp(a))
+            .slice(0, 5);
+
+          if (!latest.length) {
+            container.innerHTML = '<li class="text-muted">Chưa có dữ liệu.</li>';
+            return;
+          }
+
+          container.innerHTML = latest
+            .map(
+              (product) => `
           <li class="timeline-item">
             <div>
               <strong>${displayText(getProductName(product), "Không rõ tên")}</strong>
@@ -1106,8 +1126,15 @@
             </div>
             <span>${formatPrice(product.price)}</span>
           </li>`
-          )
-          .join("");
+            )
+            .join("");
+        } catch (error) {
+          console.error("❌ Lỗi khi render sản phẩm gần đây:", error);
+          const container = document.getElementById("recentProducts");
+          if (container) {
+            container.innerHTML = '<li class="text-muted">Lỗi khi tải dữ liệu.</li>';
+          }
+        }
       }
 
 
@@ -1164,99 +1191,118 @@
       }
 
       function updateColorChart() {
-        const chartType = document.getElementById("colorChartType")?.value || "bar";
-        if (!inventoryChart) {
-          initColorChart();
-        }
+        try {
+          const chartType = document.getElementById("colorChartType")?.value || "bar";
+          if (!inventoryChart) {
+            initColorChart();
+          }
 
-        if (inventoryChart.config.type !== chartType) {
-          inventoryChart.destroy();
-          const ctx = document.getElementById("inventoryChart");
-          inventoryChart = new Chart(ctx, {
-            type: chartType,
-            data: {
-              labels: [],
-              datasets: [
-                {
-                  label: "Tổng số lượng theo màu",
-                  data: [],
-                  backgroundColor: chartColors,
-                  borderRadius: chartType === "bar" ? 12 : 0,
-                },
-              ],
-            },
-            options: {
-              maintainAspectRatio: false,
-              plugins: {
-                legend: { 
-                  display: chartType === "pie" || chartType === "doughnut",
-                  position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
-                },
-                datalabels: {
-                  display: chartType === "pie" || chartType === "doughnut",
-                  color: "#fff",
-                  font: {
-                    weight: "bold",
-                    size: 12,
+          if (!inventoryChart) {
+            console.error("❌ Không thể khởi tạo chart màu sắc");
+            return;
+          }
+
+          if (inventoryChart.config.type !== chartType) {
+            inventoryChart.destroy();
+            const ctx = document.getElementById("inventoryChart");
+            if (!ctx) {
+              console.error("❌ Không tìm thấy canvas cho chart màu sắc");
+              return;
+            }
+            inventoryChart = new Chart(ctx, {
+              type: chartType,
+              data: {
+                labels: [],
+                datasets: [
+                  {
+                    label: "Tổng số lượng theo màu",
+                    data: [],
+                    backgroundColor: chartColors,
+                    borderRadius: chartType === "bar" ? 12 : 0,
                   },
-                  formatter: (value, ctx) => {
-                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                    if (total === 0) return "0%";
-                    const percentage = ((value / total) * 100).toFixed(1);
-                    return percentage + "%";
-                  },
-                },
+                ],
               },
-              scales: chartType === "bar" || chartType === "line" ? {
-                y: {
-                  beginAtZero: true,
-                  grid: { color: "rgba(15, 23, 42, 0.08)" },
+              options: {
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { 
+                    display: chartType === "pie" || chartType === "doughnut",
+                    position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
+                  },
+                  datalabels: {
+                    display: chartType === "pie" || chartType === "doughnut",
+                    color: "#fff",
+                    font: {
+                      weight: "bold",
+                      size: 12,
+                    },
+                    formatter: (value, ctx) => {
+                      const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                      if (total === 0) return "0%";
+                      const percentage = ((value / total) * 100).toFixed(1);
+                      return percentage + "%";
+                    },
+                  },
                 },
-                x: {
-                  grid: { display: false },
-                },
-              } : undefined,
-            },
-          });
-          // Cập nhật data ngay sau khi tạo chart mới
-          updateColorChartData();
-        } else {
-          // Nếu type không đổi, chỉ cập nhật data
-          updateColorChartData();
+                scales: chartType === "bar" || chartType === "line" ? {
+                  y: {
+                    beginAtZero: true,
+                    grid: { color: "rgba(15, 23, 42, 0.08)" },
+                  },
+                  x: {
+                    grid: { display: false },
+                  },
+                } : undefined,
+              },
+            });
+            // Cập nhật data ngay sau khi tạo chart mới
+            updateColorChartData();
+          } else {
+            // Nếu type không đổi, chỉ cập nhật data
+            updateColorChartData();
+          }
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật chart màu sắc:", error);
         }
       }
 
       function updateColorChartData() {
-        if (!inventoryChart) return;
-        const products = window.currentProducts || [];
+        try {
+          if (!inventoryChart) return;
+          const products = window.currentProducts || [];
 
-        if (!products.length) {
-          inventoryChart.data.labels = [];
-          inventoryChart.data.datasets[0].data = [];
+          if (!Array.isArray(products) || !products.length) {
+            inventoryChart.data.labels = [];
+            inventoryChart.data.datasets[0].data = [];
+            inventoryChart.update();
+            return;
+          }
+
+          const colorMap = products.reduce((acc, product) => {
+            if (!product || typeof product !== 'object') return acc;
+            const key = (product.color || "Không rõ").trim();
+            const quantity = Number(product.quantity) || 0;
+            acc[key] = (acc[key] || 0) + quantity;
+            return acc;
+          }, {});
+
+          const entries = Object.entries(colorMap)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6);
+
+          inventoryChart.data.labels = entries.map(([color]) => color);
+          inventoryChart.data.datasets[0].data = entries.map(([, count]) => count);
+          
+          // Đảm bảo backgroundColor được cập nhật đúng cho pie/doughnut
+          const chartType = inventoryChart.config.type;
+          if (chartType === "pie" || chartType === "doughnut") {
+            inventoryChart.data.datasets[0].backgroundColor = chartColors.slice(0, entries.length);
+          }
+          
           inventoryChart.update();
-          return;
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật biểu đồ màu sắc:", error);
         }
-
-        const colorMap = products.reduce((acc, product) => {
-          const key = (product.color || "Không rõ").trim();
-          acc[key] = (acc[key] || 0) + (Number(product.quantity) || 0);
-          return acc;
-        }, {});
-
-        const entries = Object.entries(colorMap)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 6);
-
-        inventoryChart.data.labels = entries.map(([color]) => color);
-        inventoryChart.data.datasets[0].data = entries.map(([, count]) => count);
-        
-        // Đảm bảo backgroundColor được cập nhật đúng cho pie/doughnut
-        const chartType = inventoryChart.config.type;
-        if (chartType === "pie" || chartType === "doughnut") {
-          inventoryChart.data.datasets[0].backgroundColor = chartColors.slice(0, entries.length);
-        }
-        
-        inventoryChart.update();
       }
 
       function initPriceChart() {
@@ -1299,101 +1345,123 @@
       }
 
       function updatePriceChart() {
-        const chartType = document.getElementById("priceChartType")?.value || "bar";
-        if (!priceChart) {
-          initPriceChart();
-        }
+        try {
+          const chartType = document.getElementById("priceChartType")?.value || "bar";
+          if (!priceChart) {
+            initPriceChart();
+          }
 
-        if (priceChart.config.type !== chartType) {
-          priceChart.destroy();
-          const ctx = document.getElementById("priceChart");
-          priceChart = new Chart(ctx, {
-            type: chartType,
-            data: {
-              labels: ["Dưới 1M", "1M - 5M", "Trên 5M"],
-              datasets: [
-                {
-                  label: "Tổng số lượng sản phẩm",
-                  data: [0, 0, 0],
-                  backgroundColor: ["#10b981", "#f59e0b", "#ef4444"],
-                  borderRadius: chartType === "bar" ? 12 : 0,
-                },
-              ],
-            },
-            options: {
-              maintainAspectRatio: false,
-              plugins: {
-                legend: { 
-                  display: chartType === "pie" || chartType === "doughnut",
-                  position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
-                },
-                datalabels: {
-                  display: chartType === "pie" || chartType === "doughnut",
-                  color: "#fff",
-                  font: {
-                    weight: "bold",
-                    size: 12,
+          if (!priceChart) {
+            console.error("❌ Không thể khởi tạo chart giá");
+            return;
+          }
+
+          if (priceChart.config.type !== chartType) {
+            priceChart.destroy();
+            const ctx = document.getElementById("priceChart");
+            if (!ctx) {
+              console.error("❌ Không tìm thấy canvas cho chart giá");
+              return;
+            }
+            priceChart = new Chart(ctx, {
+              type: chartType,
+              data: {
+                labels: ["Dưới 1M", "1M - 5M", "Trên 5M"],
+                datasets: [
+                  {
+                    label: "Tổng số lượng sản phẩm",
+                    data: [0, 0, 0],
+                    backgroundColor: ["#10b981", "#f59e0b", "#ef4444"],
+                    borderRadius: chartType === "bar" ? 12 : 0,
                   },
-                  formatter: (value, ctx) => {
-                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                    if (total === 0) return "0%";
-                    const percentage = ((value / total) * 100).toFixed(1);
-                    return percentage + "%";
-                  },
-                },
+                ],
               },
-              scales: chartType === "bar" ? {
-                y: {
-                  beginAtZero: true,
-                  grid: { color: "rgba(15, 23, 42, 0.08)" },
+              options: {
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { 
+                    display: chartType === "pie" || chartType === "doughnut",
+                    position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
+                  },
+                  datalabels: {
+                    display: chartType === "pie" || chartType === "doughnut",
+                    color: "#fff",
+                    font: {
+                      weight: "bold",
+                      size: 12,
+                    },
+                    formatter: (value, ctx) => {
+                      const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                      if (total === 0) return "0%";
+                      const percentage = ((value / total) * 100).toFixed(1);
+                      return percentage + "%";
+                    },
+                  },
                 },
-                x: {
-                  grid: { display: false },
-                },
-              } : undefined,
-            },
-          });
-          // Cập nhật data ngay sau khi tạo chart mới
-          updatePriceChartData();
-        } else {
-          // Nếu type không đổi, chỉ cập nhật data
-          updatePriceChartData();
+                scales: chartType === "bar" ? {
+                  y: {
+                    beginAtZero: true,
+                    grid: { color: "rgba(15, 23, 42, 0.08)" },
+                  },
+                  x: {
+                    grid: { display: false },
+                  },
+                } : undefined,
+              },
+            });
+            // Cập nhật data ngay sau khi tạo chart mới
+            updatePriceChartData();
+          } else {
+            // Nếu type không đổi, chỉ cập nhật data
+            updatePriceChartData();
+          }
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật chart giá:", error);
         }
       }
 
       function updatePriceChartData() {
-        const products = window.currentProducts || [];
+        try {
+          const products = window.currentProducts || [];
 
-        const segments = { low: 0, mid: 0, high: 0 };
-        products.forEach((product) => {
-          const price = Number(product.price) || 0;
-          const quantity = Number(product.quantity) || 0;
-          if (price < 1000000) segments.low += quantity;
-          else if (price <= 5000000) segments.mid += quantity;
-          else segments.high += quantity;
-        });
-
-        // Cập nhật chart nếu đã được khởi tạo
-        if (priceChart) {
-          priceChart.data.datasets[0].data = [segments.low, segments.mid, segments.high];
-          
-          // Đảm bảo backgroundColor được cập nhật đúng cho pie/doughnut
-          const chartType = priceChart.config.type;
-          if (chartType === "pie" || chartType === "doughnut") {
-            priceChart.data.datasets[0].backgroundColor = ["#10b981", "#f59e0b", "#ef4444"];
+          if (!Array.isArray(products)) {
+            products = [];
           }
-          
-          priceChart.update();
-        }
 
-        // Luôn cập nhật các card phân khúc giá
-        const lowEl = document.getElementById("priceSegmentLow");
-        const midEl = document.getElementById("priceSegmentMid");
-        const highEl = document.getElementById("priceSegmentHigh");
-        
-        if (lowEl) lowEl.textContent = segments.low;
-        if (midEl) midEl.textContent = segments.mid;
-        if (highEl) highEl.textContent = segments.high;
+          const segments = { low: 0, mid: 0, high: 0 };
+          products.forEach((product) => {
+            if (!product || typeof product !== 'object') return;
+            const price = Number(product.price) || 0;
+            const quantity = Number(product.quantity) || 0;
+            if (price < 1000000) segments.low += quantity;
+            else if (price <= 5000000) segments.mid += quantity;
+            else segments.high += quantity;
+          });
+
+          // Cập nhật chart nếu đã được khởi tạo
+          if (priceChart) {
+            priceChart.data.datasets[0].data = [segments.low, segments.mid, segments.high];
+            
+            // Đảm bảo backgroundColor được cập nhật đúng cho pie/doughnut
+            const chartType = priceChart.config.type;
+            if (chartType === "pie" || chartType === "doughnut") {
+              priceChart.data.datasets[0].backgroundColor = ["#10b981", "#f59e0b", "#ef4444"];
+            }
+            
+            priceChart.update();
+          }
+
+          // Luôn cập nhật các card phân khúc giá
+          const lowEl = document.getElementById("priceSegmentLow");
+          const midEl = document.getElementById("priceSegmentMid");
+          const highEl = document.getElementById("priceSegmentHigh");
+          
+          if (lowEl) lowEl.textContent = segments.low;
+          if (midEl) midEl.textContent = segments.mid;
+          if (highEl) highEl.textContent = segments.high;
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật biểu đồ giá:", error);
+        }
       }
 
 
@@ -1439,104 +1507,122 @@
       }
 
       function updateValueChart() {
-        const chartType = document.getElementById("valueChartType")?.value || "bar";
-        if (!valueChart) {
-          initValueChart();
-        }
+        try {
+          const chartType = document.getElementById("valueChartType")?.value || "bar";
+          if (!valueChart) {
+            initValueChart();
+          }
 
-        if (valueChart.config.type !== chartType) {
-          valueChart.destroy();
-          const ctx = document.getElementById("valueChart");
-          valueChart = new Chart(ctx, {
-            type: chartType,
-            data: {
-              labels: [],
-              datasets: [
-                {
-                  label: "Giá trị tồn kho (VNĐ)",
-                  data: [],
-                  backgroundColor: chartType === "pie" || chartType === "doughnut" ? chartColors : "#6366f1",
-                  borderRadius: chartType === "bar" ? 12 : 0,
-                },
-              ],
-            },
-            options: {
-              maintainAspectRatio: false,
-              plugins: {
-                legend: { 
-                  display: chartType === "pie" || chartType === "doughnut",
-                  position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
-                },
-                datalabels: {
-                  display: chartType === "pie" || chartType === "doughnut",
-                  color: "#fff",
-                  font: {
-                    weight: "bold",
-                    size: 12,
+          if (!valueChart) {
+            console.error("❌ Không thể khởi tạo chart giá trị");
+            return;
+          }
+
+          if (valueChart.config.type !== chartType) {
+            valueChart.destroy();
+            const ctx = document.getElementById("valueChart");
+            if (!ctx) {
+              console.error("❌ Không tìm thấy canvas cho chart giá trị");
+              return;
+            }
+            valueChart = new Chart(ctx, {
+              type: chartType,
+              data: {
+                labels: [],
+                datasets: [
+                  {
+                    label: "Giá trị tồn kho (VNĐ)",
+                    data: [],
+                    backgroundColor: chartType === "pie" || chartType === "doughnut" ? chartColors : "#6366f1",
+                    borderRadius: chartType === "bar" ? 12 : 0,
                   },
-                  formatter: (value, ctx) => {
-                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                    if (total === 0) return "0%";
-                    const percentage = ((value / total) * 100).toFixed(1);
-                    return percentage + "%";
-                  },
-                },
+                ],
               },
-              scales: chartType === "bar" || chartType === "line" ? {
-                y: {
-                  beginAtZero: true,
-                  grid: { color: "rgba(15, 23, 42, 0.08)" },
-                  ticks: {
-                    callback: function (value) {
-                      return (value / 1000000).toFixed(1) + "M";
+              options: {
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { 
+                    display: chartType === "pie" || chartType === "doughnut",
+                    position: chartType === "pie" || chartType === "doughnut" ? "right" : "top",
+                  },
+                  datalabels: {
+                    display: chartType === "pie" || chartType === "doughnut",
+                    color: "#fff",
+                    font: {
+                      weight: "bold",
+                      size: 12,
+                    },
+                    formatter: (value, ctx) => {
+                      const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                      if (total === 0) return "0%";
+                      const percentage = ((value / total) * 100).toFixed(1);
+                      return percentage + "%";
                     },
                   },
                 },
-                x: {
-                  grid: { display: false },
-                },
-              } : undefined,
-            },
-          });
-          // Cập nhật data ngay sau khi tạo chart mới
-          updateValueChartData();
-        } else {
-          // Nếu type không đổi, chỉ cập nhật data
-          updateValueChartData();
+                scales: chartType === "bar" || chartType === "line" ? {
+                  y: {
+                    beginAtZero: true,
+                    grid: { color: "rgba(15, 23, 42, 0.08)" },
+                    ticks: {
+                      callback: function (value) {
+                        return (value / 1000000).toFixed(1) + "M";
+                      },
+                    },
+                  },
+                  x: {
+                    grid: { display: false },
+                  },
+                } : undefined,
+              },
+            });
+            // Cập nhật data ngay sau khi tạo chart mới
+            updateValueChartData();
+          } else {
+            // Nếu type không đổi, chỉ cập nhật data
+            updateValueChartData();
+          }
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật chart giá trị:", error);
         }
       }
 
       function updateValueChartData() {
-        if (!valueChart) return;
-        const products = window.currentProducts || [];
+        try {
+          if (!valueChart) return;
+          const products = window.currentProducts || [];
 
-        if (!products.length) {
-          valueChart.data.labels = [];
-          valueChart.data.datasets[0].data = [];
+          if (!Array.isArray(products) || !products.length) {
+            valueChart.data.labels = [];
+            valueChart.data.datasets[0].data = [];
+            valueChart.update();
+            return;
+          }
+
+          const topProducts = [...products]
+            .filter(p => p && typeof p === 'object')
+            .sort((a, b) => {
+              const valueA = (Number(a.price) || 0) * (Number(a.quantity) || 0);
+              const valueB = (Number(b.price) || 0) * (Number(b.quantity) || 0);
+              return valueB - valueA;
+            })
+            .slice(0, 8);
+
+          valueChart.data.labels = topProducts.map((p) => displayText(getProductName(p), "Không rõ"));
+          valueChart.data.datasets[0].data = topProducts.map((p) => 
+            (Number(p.price) || 0) * (Number(p.quantity) || 0)
+          );
+          
+          // Cập nhật màu sắc cho pie/doughnut chart
+          const chartType = valueChart.config.type;
+          if (chartType === "pie" || chartType === "doughnut") {
+            valueChart.data.datasets[0].backgroundColor = chartColors.slice(0, topProducts.length);
+          }
+          
           valueChart.update();
-          return;
+        } catch (error) {
+          console.error("❌ Lỗi khi cập nhật biểu đồ giá trị:", error);
         }
-
-        const topProducts = [...products]
-          .sort((a, b) => {
-            const valueA = (Number(a.price) || 0) * (Number(a.quantity) || 0);
-            const valueB = (Number(b.price) || 0) * (Number(b.quantity) || 0);
-            return valueB - valueA;
-          })
-          .slice(0, 8);
-
-        valueChart.data.labels = topProducts.map((p) => displayText(getProductName(p), "Không rõ"));
-        valueChart.data.datasets[0].data = topProducts.map((p) => 
-          (Number(p.price) || 0) * (Number(p.quantity) || 0)
-        );
-        
-        // Cập nhật màu sắc cho pie/doughnut chart
-        const chartType = valueChart.config.type;
-        if (chartType === "pie" || chartType === "doughnut") {
-          valueChart.data.datasets[0].backgroundColor = chartColors;
-        }
-        
-        valueChart.update();
       }
 
       function updateAnalysisCards(products = []) {
@@ -1549,6 +1635,16 @@
         try {
           const data = await requestWithAuth(`${API}/products`);
           console.log("✅ Dữ liệu đã tải thành công:", data);
+          
+          // Đảm bảo data là array
+          if (!Array.isArray(data)) {
+            console.warn("⚠️ Dữ liệu không phải là array, chuyển đổi...");
+            window.currentProducts = [];
+            showToast("Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.", "error");
+            setApiStatus(false, "Dữ liệu không hợp lệ");
+            return;
+          }
+          
           window.currentProducts = data;
           updateMetrics(data);
           renderRecentProducts(data);
@@ -1569,6 +1665,9 @@
             API: `${API}/products`
           });
           
+          // Đặt dữ liệu rỗng để tránh lỗi
+          window.currentProducts = [];
+          
           let statusText = "Không phản hồi";
           if (error.message.includes("kết nối") || error.message.includes("Failed to fetch")) {
             statusText = "Không kết nối được server";
@@ -1581,6 +1680,13 @@
           const errorMessage = error.message || "Không thể tải dữ liệu tổng quan.";
           showToast(errorMessage, "error");
           setApiStatus(false, statusText);
+          
+          // Cập nhật UI với dữ liệu rỗng
+          updateMetrics([]);
+          renderRecentProducts([]);
+          updateColorChartData();
+          updatePriceChartData();
+          updateValueChartData();
         }
       }
 
