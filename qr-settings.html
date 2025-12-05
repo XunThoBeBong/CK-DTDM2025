@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, shrink-to-fit=no"
     />
-    <title>Cài đặt QR Code</title>
+    <title>Cài đặt chuyển khoản ngân hàng</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -437,8 +437,8 @@
             <span>Sản phẩm</span>
           </a>
           <a class="sidebar-link active" href="/qr-settings">
-            <i class="ri-qr-code-line"></i>
-            <span>Cài đặt QR Code</span>
+            <i class="ri-bank-line"></i>
+            <span>Cài đặt chuyển khoản</span>
           </a>
         </nav>
         <div class="sidebar-footer">
@@ -460,54 +460,69 @@
         <header class="workspace-header">
           <div>
             <p class="text-muted">Cài đặt hệ thống</p>
-            <h1>Cài đặt QR Code thanh toán</h1>
+            <h1>Cài đặt chuyển khoản ngân hàng</h1>
             <p class="text-muted">
-              Upload ảnh mã QR hoặc nhập URL để sử dụng cho thanh toán
+              Cấu hình thông tin tài khoản ngân hàng để hiển thị cho khách hàng khi thanh toán
             </p>
           </div>
         </header>
 
         <section class="panel">
           <div class="panel-head">
-            <h3>Cấu hình mã QR thanh toán</h3>
-            <p class="text-muted">Upload ảnh mã QR hoặc nhập URL ảnh</p>
+            <h3>Thông tin tài khoản ngân hàng</h3>
+            <p class="text-muted">Nhập thông tin tài khoản để khách hàng chuyển khoản</p>
           </div>
           
-          <!-- Upload QR Code -->
+          <!-- Tên ngân hàng -->
           <div class="form-group">
-            <label>Upload ảnh mã QR</label>
-            <div class="image-upload-wrapper">
-              <input type="file" id="qrCodeFile" accept="image/*" style="display: none;" onchange="handleQRCodeUpload(event)" />
-              <div class="image-upload-area" onclick="document.getElementById('qrCodeFile').click()">
-                <div id="qrCodePreview" class="image-preview" style="display: none;">
-                  <img id="qrCodePreviewImg" src="" alt="QR Code Preview" />
-                  <button type="button" class="image-remove-btn" onclick="removeQRCodeImage()">
-                    <i class="ri-close-line"></i>
-                  </button>
-                </div>
-                <div id="qrCodePlaceholderUpload" class="image-placeholder">
-                  <i class="ri-image-add-line"></i>
-                  <span>Chọn hoặc kéo thả ảnh mã QR vào đây</span>
-                  <small>JPG, PNG, WEBP (tối đa 5MB)</small>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Hoặc nhập URL -->
-          <div class="form-group">
-            <label for="qrCodeUrlInput">Hoặc nhập URL ảnh mã QR</label>
+            <label for="bankName">Tên ngân hàng <span style="color: #dc2626;">*</span></label>
             <input
-              type="url"
-              id="qrCodeUrlInput"
-              placeholder="https://example.com/qr-code.png"
+              type="text"
+              id="bankName"
+              placeholder="Ví dụ: Ngân hàng MB, Vietcombank, ACB..."
               value=""
             />
           </div>
 
-          <button type="button" class="btn-primary" onclick="saveQRCodeUrl()">
+          <!-- Số tài khoản -->
+          <div class="form-group">
+            <label for="bankAccountNo">Số tài khoản <span style="color: #dc2626;">*</span></label>
+            <input
+              type="text"
+              id="bankAccountNo"
+              placeholder="Ví dụ: 0000123456789"
+              value=""
+            />
+          </div>
+
+          <!-- Tên chủ tài khoản -->
+          <div class="form-group">
+            <label for="bankAccountName">Tên chủ tài khoản <span style="color: #dc2626;">*</span></label>
+            <input
+              type="text"
+              id="bankAccountName"
+              placeholder="Ví dụ: NGUYEN VAN A"
+              value=""
+            />
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">
+              Lưu ý: Nên viết IN HOA và KHÔNG DẤU để dễ đọc
+            </small>
+          </div>
+
+          <!-- Chi nhánh (tùy chọn) -->
+          <div class="form-group">
+            <label for="bankBranch">Chi nhánh (tùy chọn)</label>
+            <input
+              type="text"
+              id="bankBranch"
+              placeholder="Ví dụ: Chi nhánh Hà Nội"
+              value=""
+            />
+          </div>
+
+          <button type="button" class="btn-primary" onclick="saveBankInfo()">
             <i class="ri-save-line"></i>
-            Lưu mã QR
+            Lưu thông tin ngân hàng
           </button>
         </section>
       </div>
@@ -590,166 +605,68 @@
         mail.textContent = authSession.admin.email || "admin@example.com";
       }
 
-      // Drag & Drop cho QR Code upload
-      function initQRCodeDragDrop() {
-        const uploadArea = document.querySelector('.image-upload-area');
-        if (!uploadArea) return;
+      function saveBankInfo() {
+        const bankName = document.getElementById("bankName")?.value.trim() || "";
+        const bankAccountNo = document.getElementById("bankAccountNo")?.value.trim() || "";
+        const bankAccountName = document.getElementById("bankAccountName")?.value.trim() || "";
+        const bankBranch = document.getElementById("bankBranch")?.value.trim() || "";
 
-        uploadArea.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          uploadArea.classList.add('dragover');
-        });
+        // Validate
+        if (!bankName) {
+          showToast("Vui lòng nhập tên ngân hàng.", "error");
+          return;
+        }
 
-        uploadArea.addEventListener('dragleave', () => {
-          uploadArea.classList.remove('dragover');
-        });
+        if (!bankAccountNo) {
+          showToast("Vui lòng nhập số tài khoản.", "error");
+          return;
+        }
 
-        uploadArea.addEventListener('drop', (e) => {
-          e.preventDefault();
-          uploadArea.classList.remove('dragover');
-          
-          const files = e.dataTransfer.files;
-          if (files.length > 0) {
-            const fileInput = document.getElementById('qrCodeFile');
-            if (fileInput) {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.items.add(files[0]);
-              fileInput.files = dataTransfer.files;
-              const event = new Event('change', { bubbles: true });
-              fileInput.dispatchEvent(event);
-            }
-          }
-        });
+        if (!bankAccountName) {
+          showToast("Vui lòng nhập tên chủ tài khoản.", "error");
+          return;
+        }
+
+        // Lưu vào localStorage
+        const bankInfo = {
+          bankName: bankName,
+          bankAccountNo: bankAccountNo,
+          bankAccountName: bankAccountName,
+          bankBranch: bankBranch,
+          updatedAt: new Date().toISOString()
+        };
+
+        localStorage.setItem('bankTransferInfo', JSON.stringify(bankInfo));
+        showToast("Đã lưu thông tin ngân hàng thành công!", "success");
       }
 
-      async function handleQRCodeUpload(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-
-        if (!file.type.startsWith('image/')) {
-          showToast("Vui lòng chọn file ảnh hợp lệ.", "error");
-          return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-          showToast("Kích thước file quá lớn. Vui lòng chọn file nhỏ hơn 5MB.", "error");
-          return;
-        }
-
+      function loadBankInfo() {
         try {
-          showToast("Đang upload mã QR lên Cloudinary...", "info");
+          const saved = localStorage.getItem('bankTransferInfo');
+          if (saved) {
+            const bankInfo = JSON.parse(saved);
+            
+            const bankNameInput = document.getElementById("bankName");
+            const bankAccountNoInput = document.getElementById("bankAccountNo");
+            const bankAccountNameInput = document.getElementById("bankAccountName");
+            const bankBranchInput = document.getElementById("bankBranch");
 
-          const formData = new FormData();
-          formData.append('qrImage', file);
-
-          const authHeaders = getAuthHeaders();
-          const headers = new Headers();
-          if (authHeaders.Authorization) {
-            headers.append("Authorization", authHeaders.Authorization);
+            if (bankNameInput) bankNameInput.value = bankInfo.bankName || "";
+            if (bankAccountNoInput) bankAccountNoInput.value = bankInfo.bankAccountNo || "";
+            if (bankAccountNameInput) bankAccountNameInput.value = bankInfo.bankAccountName || "";
+            if (bankBranchInput) bankBranchInput.value = bankInfo.bankBranch || "";
           }
-
-          const response = await fetch(`${API}/upload-qr`, {
-            method: 'POST',
-            headers: headers,
-            body: formData
-          });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || 'Upload thất bại');
-          }
-
-          const qrUrl = data.imageUrl;
-          localStorage.setItem('paymentQRCodeUrl', qrUrl);
-
-          const urlInput = document.getElementById("qrCodeUrlInput");
-          if (urlInput) {
-            urlInput.value = qrUrl;
-          }
-
-          const preview = document.getElementById("qrCodePreview");
-          const previewImg = document.getElementById("qrCodePreviewImg");
-          const placeholder = document.getElementById("qrCodePlaceholderUpload");
-
-          if (preview && previewImg && placeholder) {
-            previewImg.src = qrUrl;
-            preview.style.display = "block";
-            placeholder.style.display = "none";
-          }
-
-          showToast("Upload mã QR thành công!", "success");
-        } catch (error) {
-          console.error("QR Code upload error:", error);
-          showToast(error.message || "Lỗi khi upload mã QR.", "error");
+        } catch (err) {
+          console.error("Error loading bank info:", err);
         }
       }
 
-      function removeQRCodeImage() {
-        const preview = document.getElementById("qrCodePreview");
-        const placeholder = document.getElementById("qrCodePlaceholderUpload");
-        const fileInput = document.getElementById("qrCodeFile");
-        const urlInput = document.getElementById("qrCodeUrlInput");
-
-        if (preview) preview.style.display = "none";
-        if (placeholder) placeholder.style.display = "flex";
-        if (fileInput) fileInput.value = "";
-        if (urlInput) urlInput.value = "";
-      }
-
-      function saveQRCodeUrl() {
-        const input = document.getElementById("qrCodeUrlInput");
-        if (!input) return;
-
-        const url = input.value.trim();
-        if (!url) {
-          showToast("Vui lòng upload ảnh hoặc nhập URL ảnh mã QR.", "error");
-          return;
-        }
-
-        try {
-          new URL(url);
-        } catch (e) {
-          showToast("URL không hợp lệ. Vui lòng nhập URL đầy đủ (ví dụ: https://example.com/qr.png)", "error");
-          return;
-        }
-
-        localStorage.setItem('paymentQRCodeUrl', url);
-        showToast("Đã lưu mã QR thành công!", "success");
-
-        const preview = document.getElementById("qrCodePreview");
-        const previewImg = document.getElementById("qrCodePreviewImg");
-        const placeholder = document.getElementById("qrCodePlaceholderUpload");
-
-        if (preview && previewImg && placeholder) {
-          previewImg.src = url;
-          preview.style.display = "block";
-          placeholder.style.display = "none";
-        }
-      }
-
-      // Load QR code khi trang load
+      // Load thông tin ngân hàng khi trang load
       ensureAuthSession();
       renderNavbarUser();
-      initQRCodeDragDrop();
       
       window.addEventListener("load", () => {
-        
-        const currentUrl = localStorage.getItem('paymentQRCodeUrl') || '';
-        const input = document.getElementById("qrCodeUrlInput");
-        const preview = document.getElementById("qrCodePreview");
-        const previewImg = document.getElementById("qrCodePreviewImg");
-        const placeholder = document.getElementById("qrCodePlaceholderUpload");
-
-        if (input) {
-          input.value = currentUrl;
-        }
-
-        if (currentUrl && preview && previewImg && placeholder) {
-          previewImg.src = currentUrl;
-          preview.style.display = "block";
-          placeholder.style.display = "none";
-        }
+        loadBankInfo();
       });
     </script>
   </body>

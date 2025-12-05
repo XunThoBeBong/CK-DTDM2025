@@ -871,6 +871,7 @@
             </div>
           </div>
 
+          <!-- QR Code Container -->
           <div class="qr-code-container" id="qrCodeContainer">
             <div class="qr-code-wrapper">
               <img id="qrCodeImage" src="" alt="Mã QR thanh toán" style="display: none; max-width: 100%; height: auto;" />
@@ -880,6 +881,23 @@
               </div>
             </div>
             <p class="qr-code-info">Quét mã QR bằng ứng dụng ngân hàng để thanh toán</p>
+          </div>
+
+          <!-- Bank Transfer Info Container -->
+          <div class="qr-code-container" id="bankInfoContainer" style="display: none;">
+            <div style="background: #fff; padding: 1.5rem; border-radius: 12px; margin-bottom: 1rem;">
+              <h4 style="margin: 0 0 1rem 0; color: var(--text-dark); font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="ri-bank-line" style="color: var(--primary);"></i>
+                Thông tin chuyển khoản
+              </h4>
+              <div id="bankInfoContent" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <!-- Thông tin sẽ được điền bằng JavaScript -->
+              </div>
+            </div>
+            <p class="qr-code-info" style="margin: 0;">
+              <i class="ri-information-line"></i>
+              Vui lòng chuyển khoản đúng số tiền và nội dung chuyển khoản
+            </p>
           </div>
         </div>
         <div class="payment-actions">
@@ -1127,7 +1145,9 @@
         document.querySelectorAll(".payment-method").forEach(method => {
           method.classList.remove("selected");
         });
-        document.getElementById("qrCodeContainer").classList.remove("show");
+        document.getElementById("qrCodeContainer")?.classList.remove("show");
+        const bankInfoContainer = document.getElementById("bankInfoContainer");
+        if (bankInfoContainer) bankInfoContainer.style.display = "none";
 
         // Hiển thị modal
         overlay.classList.add("show");
@@ -1166,43 +1186,182 @@
 
         // Hiển thị QR code nếu chọn QR
         const qrContainer = document.getElementById("qrCodeContainer");
+        const bankInfoContainer = document.getElementById("bankInfoContainer");
+        
         if (method === "qr") {
-          // Hiển thị container
-          qrContainer.classList.add("show");
+          // Hiển thị QR Code container
+          if (qrContainer) qrContainer.classList.add("show");
+          if (bankInfoContainer) bankInfoContainer.style.display = "none";
           // Load mã QR có sẵn
           loadQRCode();
+        } else if (method === "bank") {
+          // Hiển thị thông tin ngân hàng
+          if (qrContainer) qrContainer.classList.remove("show");
+          if (bankInfoContainer) {
+            bankInfoContainer.style.display = "block";
+            loadBankInfo();
+          }
         } else {
-          qrContainer.classList.remove("show");
+          // Ẩn cả hai
+          if (qrContainer) qrContainer.classList.remove("show");
+          if (bankInfoContainer) bankInfoContainer.style.display = "none";
         }
       }
 
-      function loadQRCode() {
-        // Lấy URL mã QR từ localStorage hoặc sử dụng mặc định
-        const qrCodeUrl = localStorage.getItem('paymentQRCodeUrl') || '';
+      function loadBankInfo() {
+        const bankInfoContent = document.getElementById("bankInfoContent");
+        if (!bankInfoContent) return;
+
+        try {
+          const saved = localStorage.getItem('bankTransferInfo');
+          if (!saved) {
+            bankInfoContent.innerHTML = `
+              <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                <i class="ri-error-warning-line" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: #dc2626;"></i>
+                <p>Chưa cấu hình thông tin ngân hàng.</p>
+                <small>Vui lòng cấu hình trong phần cài đặt của admin.</small>
+              </div>
+            `;
+            return;
+          }
+
+          const bankInfo = JSON.parse(saved);
+          
+          let html = '';
+          
+          if (bankInfo.bankName) {
+            html += `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: var(--bg-alt); border-radius: 8px;">
+                <span style="font-weight: 600; color: var(--text-muted);">Ngân hàng:</span>
+                <span style="font-weight: 700; color: var(--text-dark);">${bankInfo.bankName}</span>
+              </div>
+            `;
+          }
+
+          if (bankInfo.bankAccountNo) {
+            html += `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: var(--bg-alt); border-radius: 8px;">
+                <span style="font-weight: 600; color: var(--text-muted);">Số tài khoản:</span>
+                <span style="font-weight: 700; color: var(--primary); font-size: 1.1rem; letter-spacing: 1px;">${bankInfo.bankAccountNo}</span>
+              </div>
+            `;
+          }
+
+          if (bankInfo.bankAccountName) {
+            html += `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: var(--bg-alt); border-radius: 8px;">
+                <span style="font-weight: 600; color: var(--text-muted);">Chủ tài khoản:</span>
+                <span style="font-weight: 700; color: var(--text-dark);">${bankInfo.bankAccountName}</span>
+              </div>
+            `;
+          }
+
+          if (bankInfo.bankBranch) {
+            html += `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: var(--bg-alt); border-radius: 8px;">
+                <span style="font-weight: 600; color: var(--text-muted);">Chi nhánh:</span>
+                <span style="font-weight: 500; color: var(--text-dark);">${bankInfo.bankBranch}</span>
+              </div>
+            `;
+          }
+
+          // Thêm thông tin số tiền
+          if (currentExportData && currentExportData.totalAmount) {
+            html += `
+              <div style="margin-top: 1rem; padding: 1rem; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border-radius: 12px; color: #fff;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-weight: 600;">Số tiền cần chuyển:</span>
+                  <span style="font-weight: 700; font-size: 1.3rem;">${formatPrice(currentExportData.totalAmount)}</span>
+                </div>
+              </div>
+            `;
+          }
+
+          bankInfoContent.innerHTML = html || '<p style="text-align: center; color: var(--text-muted);">Không có thông tin</p>';
+        } catch (err) {
+          console.error("Error loading bank info:", err);
+          bankInfoContent.innerHTML = `
+            <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+              <i class="ri-error-warning-line" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: #dc2626;"></i>
+              <p>Lỗi khi tải thông tin ngân hàng.</p>
+            </div>
+          `;
+        }
+      }
+
+      async function loadQRCode() {
         const qrImage = document.getElementById("qrCodeImage");
         const qrPlaceholder = document.getElementById("qrCodePlaceholder");
 
-        if (!qrImage || !qrPlaceholder) return;
+        if (!qrImage || !qrPlaceholder || !currentExportData) return;
 
-        if (qrCodeUrl && qrCodeUrl.trim() !== '') {
-          // Có mã QR, hiển thị ảnh
-          qrImage.onload = function() {
-            qrImage.style.display = 'block';
-            qrPlaceholder.style.display = 'none';
-          };
-          qrImage.onerror = function() {
+        try {
+          // Tạo mã QR động từ VietQR với số tiền và mã đơn hàng
+          const orderId = `ORD-${Date.now()}`; // Tạm thời dùng timestamp, sẽ được thay bằng orderNumber thực tế sau khi tạo đơn
+          const amount = currentExportData.totalAmount;
+
+          showToast("Đang tạo mã QR thanh toán...", "info");
+
+          const response = await requestWithAuth(`${API}/api/payment/generate-qr`, {
+            method: "POST",
+            body: JSON.stringify({
+              amount: amount,
+              orderId: orderId,
+            }),
+          });
+
+          if (response.success && response.data && response.data.qrUrl) {
+            // Hiển thị mã QR từ VietQR
+            qrImage.onload = function() {
+              qrImage.style.display = 'block';
+              qrPlaceholder.style.display = 'none';
+            };
+            qrImage.onerror = function() {
+              qrImage.style.display = 'none';
+              qrPlaceholder.style.display = 'block';
+              qrPlaceholder.innerHTML = `
+                <i class="ri-error-warning-line" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: #dc2626;"></i>
+                <p>Không thể tải ảnh mã QR. Vui lòng thử lại.</p>
+              `;
+            };
+            qrImage.src = response.data.qrUrl;
+            
+            // Lưu QR URL vào currentExportData để dùng sau
+            currentExportData.qrUrl = response.data.qrUrl;
+            currentExportData.tempOrderId = orderId;
+          } else {
+            throw new Error(response.error || "Không thể tạo mã QR");
+          }
+        } catch (error) {
+          console.error("Error loading QR code:", error);
+          
+          // Fallback: Thử dùng QR tĩnh từ localStorage
+          const qrCodeUrl = localStorage.getItem('paymentQRCodeUrl') || '';
+          
+          if (qrCodeUrl && qrCodeUrl.trim() !== '') {
+            qrImage.onload = function() {
+              qrImage.style.display = 'block';
+              qrPlaceholder.style.display = 'none';
+            };
+            qrImage.onerror = function() {
+              qrImage.style.display = 'none';
+              qrPlaceholder.style.display = 'block';
+              qrPlaceholder.innerHTML = `
+                <i class="ri-error-warning-line" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: #dc2626;"></i>
+                <p>Không thể tải ảnh mã QR. Vui lòng kiểm tra lại cấu hình.</p>
+              `;
+            };
+            qrImage.src = qrCodeUrl;
+          } else {
+            // Không có QR nào, hiển thị thông báo
             qrImage.style.display = 'none';
             qrPlaceholder.style.display = 'block';
             qrPlaceholder.innerHTML = `
               <i class="ri-error-warning-line" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: #dc2626;"></i>
-              <p>Không thể tải ảnh mã QR. Vui lòng kiểm tra lại URL.</p>
+              <p>Không thể tạo mã QR. Vui lòng cấu hình thông tin ngân hàng trong cài đặt.</p>
+              <small style="color: var(--text-muted);">Hoặc sử dụng QR tĩnh từ cài đặt.</small>
             `;
-          };
-          qrImage.src = qrCodeUrl;
-        } else {
-          // Chưa có mã QR, hiển thị placeholder
-          qrImage.style.display = 'none';
-          qrPlaceholder.style.display = 'block';
+          }
         }
       }
 
@@ -1226,7 +1385,8 @@
               productId: currentExportData.productId,
               quantity: currentExportData.quantity,
               note: currentExportData.note,
-              paymentMethod: selectedPaymentMethod
+              paymentMethod: selectedPaymentMethod,
+              customerName: currentExportData.customerName || ""
             }),
           });
 

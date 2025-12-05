@@ -138,9 +138,68 @@ const adminSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const orderSchema = new mongoose.Schema(
+  {
+    orderNumber: { type: String, unique: true, sparse: true }, // Mã đơn hàng tự động
+    items: [
+      {
+        productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+        productName: { type: String, required: true },
+        price: { type: Number, required: true },
+        quantity: { type: Number, required: true, min: 1 },
+        color: { type: String, default: "" },
+        category: { type: String, default: "" },
+      },
+    ],
+    totalAmount: { type: Number, required: true, min: 0 },
+    paymentMethod: { 
+      type: String, 
+      enum: ["qr", "cash", "bank", "card"], 
+      required: true 
+    },
+    paymentStatus: { 
+      type: String, 
+      enum: ["pending", "completed", "failed"], 
+      default: "completed" 
+    },
+    employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", required: true },
+    employeeName: { type: String, required: true },
+    customerName: { type: String, default: "" }, // Tên khách hàng (nếu có)
+    note: { type: String, default: "" },
+    status: { 
+      type: String, 
+      enum: ["pending", "processing", "completed", "cancelled"], 
+      default: "completed" 
+    },
+  },
+  { timestamps: true }
+);
+
+// Tạo mã đơn hàng tự động trước khi lưu
+orderSchema.pre("save", async function (next) {
+  if (!this.orderNumber) {
+    try {
+      // Đếm số đơn hàng hiện có (sử dụng raw MongoDB để tránh lỗi khi model chưa được tạo)
+      const db = mongoose.connection.db;
+      const count = await db.collection("orders").countDocuments();
+      const date = new Date();
+      const dateStr = date.toISOString().slice(0, 10).replace(/-/g, "");
+      this.orderNumber = `ORD-${dateStr}-${String(count + 1).padStart(6, "0")}`;
+    } catch (err) {
+      // Fallback: dùng timestamp nếu không đếm được
+      const date = new Date();
+      const dateStr = date.toISOString().slice(0, 10).replace(/-/g, "");
+      const timestamp = Date.now().toString().slice(-6);
+      this.orderNumber = `ORD-${dateStr}-${timestamp}`;
+    }
+  }
+  next();
+});
+
 // Specify collection name explicitly để tránh lỗi khi database có collection name khác
 const Product = mongoose.model("Product", productSchema, "products");
 const Admin = mongoose.model("Admin", adminSchema, "admins");
+const Order = mongoose.model("Order", orderSchema, "orders");
 
 const sanitizeAdmin = (adminDoc) => ({
   id: adminDoc._id,
@@ -169,8 +228,18 @@ const authMiddleware = async (req, res, next) => {
     if (!admin) {
       return res.status(401).json({ message: "Người dùng không tồn tại." });
     }
+    
+    // Set thông tin admin vào request để các endpoint có thể sử dụng
     req.adminId = payload.id;
     req.userRole = admin.role || "employee"; // Lưu role vào request, mặc định là employee nếu không có
+    req.admin = {
+      id: admin._id.toString(),
+      _id: admin._id,
+      fullName: admin.fullName,
+      email: admin.email,
+      role: admin.role || "employee",
+    };
+    
     console.log(`✅ User authenticated: ${admin.email}, Role: ${req.userRole}`);
     next();
   } catch (err) {
@@ -498,10 +567,15 @@ app.get("/products", authMiddleware, async (req, res) => {
     }
 
     // Log thông tin database connection
+    const dbName = mongoose.connection.db?.databaseName;
+    const dbHost = mongoose.connection.host;
+    const mongoUriPreview = mongoUri ? mongoUri.substring(0, 50) + "..." : "N/A";
+    
     console.log("📊 Database info:", {
-      dbName: mongoose.connection.db?.databaseName,
+      dbName: dbName,
       readyState: mongoose.connection.readyState,
-      host: mongoose.connection.host,
+      host: dbHost,
+      uriPreview: mongoUriPreview,
     });
 
     // Thử query với nhiều collection names khác nhau
@@ -509,6 +583,7 @@ app.get("/products", authMiddleware, async (req, res) => {
     const collections = await db.listCollections().toArray();
     const collectionNames = collections.map(c => c.name);
     console.log("📋 Available collections:", collectionNames);
+    console.log("📋 Total collections count:", collectionNames.length);
 
     // Tìm collection name phù hợp (products, product, sanpham, etc.)
     let products = [];
@@ -546,6 +621,17 @@ app.get("/products", authMiddleware, async (req, res) => {
     if (products.length > 0) {
       console.log("📦 Sample product (raw):", JSON.stringify(products[0], null, 2));
       console.log("📦 Product fields:", Object.keys(products[0]));
+      console.log("📦 First product values:", {
+        name: products[0].name,
+        productName: products[0].productName,
+        stock: products[0].stock,
+        quantity: products[0].quantity,
+        categoryName: products[0].categoryName,
+        category: products[0].category,
+        color: products[0].color,
+      });
+    } else {
+      console.warn("⚠️ Không tìm thấy sản phẩm nào trong database!");
     }
     
     // Đảm bảo trả về array, ngay cả khi rỗng
@@ -605,6 +691,14 @@ app.get("/products", authMiddleware, async (req, res) => {
     });
     
     console.log("📦 Mapped products sample:", JSON.stringify(mappedProducts[0] || {}, null, 2));
+    console.log("📦 Total mapped products:", mappedProducts.length);
+    console.log("📦 First mapped product summary:", {
+      productName: mappedProducts[0]?.productName,
+      price: mappedProducts[0]?.price,
+      color: mappedProducts[0]?.color,
+      quantity: mappedProducts[0]?.quantity,
+      category: mappedProducts[0]?.category,
+    });
     
     res.json(mappedProducts);
   } catch (err) {
@@ -753,7 +847,79 @@ app.get("/employee-export", (req, res) => {
   res.sendFile(path.join(__dirname, "employee-export.html"));
 });
 
-// Upload QR Code lên Cloudinary (Cho Employee)
+// API Tạo mã QR thanh toán VietQR (Dynamic QR)
+app.post("/api/payment/generate-qr", authMiddleware, async (req, res) => {
+  try {
+    const { amount, orderId } = req.body;
+
+    // Validate
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ 
+        success: false,
+        error: "Số tiền không hợp lệ" 
+      });
+    }
+
+    if (!orderId) {
+      return res.status(400).json({ 
+        success: false,
+        error: "Thiếu mã đơn hàng" 
+      });
+    }
+
+    // Lấy thông tin ngân hàng từ .env
+    const bankId = process.env.VIETQR_BANK_ID || process.env.BANK_ID; // MB, VCB, ACB, TPB, etc.
+    const accountNo = process.env.VIETQR_ACCOUNT_NO || process.env.BANK_ACCOUNT_NO;
+    const accountName = process.env.VIETQR_ACCOUNT_NAME || process.env.BANK_ACCOUNT_NAME;
+    const template = process.env.VIETQR_TEMPLATE || "compact"; // compact, qr_only, print
+
+    if (!bankId || !accountNo || !accountName) {
+      return res.status(500).json({ 
+        success: false,
+        error: "Chưa cấu hình thông tin ngân hàng. Vui lòng liên hệ quản trị viên." 
+      });
+    }
+
+    // Encode tên tài khoản (bỏ dấu, viết hoa)
+    const encodedAccountName = encodeURIComponent(accountName.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+
+    // Nội dung chuyển khoản (mã đơn hàng, bỏ dấu)
+    const description = `THANHTOAN${orderId}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ /g, "");
+    const encodedDescription = encodeURIComponent(description);
+
+    // Tạo URL VietQR Quick Link
+    // Format: https://img.vietqr.io/image/<BANK_ID>-<ACCOUNT_NO>-<TEMPLATE>.png?amount=<AMOUNT>&addInfo=<DESC>&accountName=<NAME>
+    let qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png`;
+    qrUrl += `?amount=${Math.round(amount)}`;
+    qrUrl += `&addInfo=${encodedDescription}`;
+    qrUrl += `&accountName=${encodedAccountName}`;
+
+    console.log(`✅ Tạo mã QR VietQR cho đơn hàng ${orderId}, số tiền: ${amount} VND`);
+
+    return res.json({
+      success: true,
+      message: "Tạo mã QR thành công",
+      data: {
+        orderId: orderId,
+        amount: amount,
+        qrUrl: qrUrl,
+        bankInfo: {
+          bankId: bankId,
+          accountNo: accountNo,
+          accountName: accountName,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("❌ Lỗi khi tạo mã QR VietQR:", error);
+    return res.status(500).json({ 
+      success: false,
+      error: "Lỗi server khi tạo mã QR" 
+    });
+  }
+});
+
+// Upload QR Code lên Cloudinary (Cho Employee) - Giữ lại để tương thích
 app.post("/upload-qr", authMiddleware, employeeMiddleware, uploadQR.single("qrImage"), async (req, res) => {
   try {
     // Kiểm tra cấu hình Cloudinary
@@ -787,7 +953,15 @@ app.post("/upload-qr", authMiddleware, employeeMiddleware, uploadQR.single("qrIm
 // 6️⃣ Xuất hàng (Chỉ Employee)
 app.post("/export", authMiddleware, employeeMiddleware, async (req, res) => {
   try {
-    const { productId, quantity, note } = req.body;
+    // Đảm bảo MongoDB connection sẵn sàng
+    const isConnected = await ensureMongoConnection();
+    if (!isConnected) {
+      return res.status(503).json({ 
+        message: "Không thể kết nối đến database. Vui lòng thử lại sau." 
+      });
+    }
+
+    const { productId, quantity, note, paymentMethod, customerName } = req.body;
 
     if (!productId || !quantity || quantity <= 0) {
       return res.status(400).json({ 
@@ -795,35 +969,277 @@ app.post("/export", authMiddleware, employeeMiddleware, async (req, res) => {
       });
     }
 
-    const product = await Product.findById(productId);
+    if (!paymentMethod) {
+      return res.status(400).json({ 
+        message: "Vui lòng chọn phương thức thanh toán." 
+      });
+    }
+
+    // Lấy thông tin sản phẩm (hỗ trợ cả raw MongoDB query)
+    let product = null;
+    const db = mongoose.connection.db;
+    
+    // Helper function để lấy giá trị với fallback
+    const getValue = (obj, ...keys) => {
+      for (const key of keys) {
+        const value = obj[key];
+        if (value !== null && value !== undefined && value !== "") {
+          return value;
+        }
+      }
+      return null;
+    };
+    
+    // Lấy danh sách collections một lần để dùng lại
+    const collections = await db.listCollections().toArray();
+    const collectionNames = collections.map(c => c.name);
+    const possibleCollectionNames = ["products", "product", "sanpham", "Product", "Products"];
+    
+    // Thử query trực tiếp từ MongoDB (ưu tiên vì database mới dùng field 'stock')
+    
+    for (const collName of possibleCollectionNames) {
+      if (collectionNames.includes(collName)) {
+        const ObjectId = mongoose.Types.ObjectId;
+        try {
+          const rawProduct = await db.collection(collName).findOne({ _id: new ObjectId(productId) });
+          if (rawProduct) {
+            // Map dữ liệu để đảm bảo format đúng với database mới
+            product = {
+              _id: rawProduct._id,
+              productName: getValue(rawProduct, "name", "productName", "product_name", "title") || "Không rõ tên",
+              price: Number(rawProduct.price) || 0,
+              color: getValue(rawProduct, "color", "colors", "mau", "categoryName") || "Không rõ",
+              description: getValue(rawProduct, "description", "desc", "mo_ta") || "",
+              // Database mới dùng 'stock', ưu tiên 'stock' trước 'quantity'
+              quantity: Number(rawProduct.stock) || Number(rawProduct.quantity) || Number(rawProduct.qty) || Number(rawProduct.so_luong) || 0,
+              stock: Number(rawProduct.stock) || Number(rawProduct.quantity) || 0, // Giữ lại cả stock để update
+              category: getValue(rawProduct, "categoryName", "category", "categories", "loai") || "",
+              imageUrl: getValue(rawProduct, "imageUrl", "image_url", "image") || "",
+            };
+            console.log(`✅ Tìm thấy sản phẩm từ collection ${collName}:`, {
+              productName: product.productName,
+              quantity: product.quantity,
+              stock: product.stock,
+            });
+            break;
+          }
+        } catch (err) {
+          console.error(`Error querying collection ${collName}:`, err);
+        }
+      }
+    }
+
+    // Nếu không tìm thấy bằng raw query, thử dùng Mongoose model (fallback)
+    if (!product) {
+      try {
+        const mongooseProduct = await Product.findById(productId).lean();
+        if (mongooseProduct) {
+          product = {
+            _id: mongooseProduct._id,
+            productName: mongooseProduct.productName || mongooseProduct.name || "Không rõ tên",
+            price: Number(mongooseProduct.price) || 0,
+            color: mongooseProduct.color || "Không rõ",
+            description: mongooseProduct.description || "",
+            // Với Mongoose model, ưu tiên quantity (schema cũ) nhưng cũng check stock
+            quantity: Number(mongooseProduct.stock) || Number(mongooseProduct.quantity) || 0,
+            stock: Number(mongooseProduct.stock) || Number(mongooseProduct.quantity) || 0,
+            category: mongooseProduct.category || "",
+            imageUrl: mongooseProduct.imageUrl || "",
+          };
+          console.log(`✅ Tìm thấy sản phẩm từ Mongoose model:`, {
+            productName: product.productName,
+            quantity: product.quantity,
+            stock: product.stock,
+          });
+        }
+      } catch (err) {
+        console.log("⚠️ Product.findById failed:", err.message);
+      }
+    }
+
     if (!product) {
       return res.status(404).json({ message: "Không tìm thấy sản phẩm." });
     }
 
-    const currentQuantity = Number(product.quantity) || 0;
+    // Lấy số lượng hiện có: ưu tiên stock (database mới) trước quantity (database cũ)
+    const currentQuantity = Number(product.stock) || Number(product.quantity) || 0;
+    
+    console.log(`📦 Kiểm tra số lượng sản phẩm:`, {
+      productId: productId,
+      productName: product.productName,
+      currentQuantity: currentQuantity,
+      requestedQuantity: quantity,
+      productStock: product.stock,
+      productQuantity: product.quantity,
+    });
     if (quantity > currentQuantity) {
       return res.status(400).json({ 
         message: `Số lượng xuất (${quantity}) vượt quá số lượng hiện có (${currentQuantity}).` 
       });
     }
 
-    // Cập nhật số lượng
+    // Lấy thông tin nhân viên từ token
+    const employeeId = req.admin.id;
+    const employeeName = req.admin.fullName || "Nhân viên";
+
+    // Tính tổng tiền
+    const unitPrice = Number(product.price) || 0;
+    const totalAmount = unitPrice * quantity;
+
+    // Tạo đơn hàng
+    const order = new Order({
+      items: [
+        {
+          productId: productId,
+          productName: product.productName || product.name || "Không rõ tên",
+          price: unitPrice,
+          quantity: quantity,
+          color: product.color || "",
+          category: product.category || "",
+        },
+      ],
+      totalAmount: totalAmount,
+      paymentMethod: paymentMethod,
+      paymentStatus: "completed",
+      employeeId: employeeId,
+      employeeName: employeeName,
+      customerName: customerName || "",
+      note: note || "",
+      status: "completed",
+    });
+
+    await order.save();
+    console.log(`📦 Đã tạo đơn hàng ${order.orderNumber} với ${quantity} sản phẩm ${product.productName || product.name}`);
+
+    // Cập nhật số lượng sản phẩm trong kho
     const newQuantity = currentQuantity - quantity;
-    await Product.findByIdAndUpdate(productId, { quantity: newQuantity });
+    
+    // Cập nhật số lượng (ưu tiên raw MongoDB update vì database mới dùng field 'stock')
+    // Sử dụng lại biến collections và collectionNames đã khai báo ở trên
+    let updateSuccess = false;
+    for (const collName of possibleCollectionNames) {
+      if (collectionNames.includes(collName)) {
+        const ObjectId = mongoose.Types.ObjectId;
+        try {
+          // Database mới dùng 'stock', cập nhật cả 'stock' và 'quantity' để tương thích
+          await db.collection(collName).updateOne(
+            { _id: new ObjectId(productId) },
+            { $set: { stock: newQuantity, quantity: newQuantity } }
+          );
+          console.log(`✅ Đã cập nhật số lượng trong collection ${collName}: ${currentQuantity} -> ${newQuantity}`);
+          updateSuccess = true;
+          break;
+        } catch (updateErr) {
+          console.error(`Error updating collection ${collName}:`, updateErr);
+        }
+      }
+    }
+    
+    // Fallback: Nếu raw MongoDB update thất bại, thử dùng Mongoose model
+    if (!updateSuccess) {
+      try {
+        await Product.findByIdAndUpdate(productId, { 
+          quantity: newQuantity,
+          stock: newQuantity 
+        });
+        console.log(`✅ Đã cập nhật số lượng bằng Mongoose model: ${currentQuantity} -> ${newQuantity}`);
+      } catch (err) {
+        console.error("❌ Không thể cập nhật số lượng sản phẩm:", err);
+        // Không throw error vì đơn hàng đã được tạo, chỉ log warning
+      }
+    }
 
-    console.log(`📦 Đã xuất ${quantity} sản phẩm ${product.productName}. Số lượng còn lại: ${newQuantity}`);
+    console.log(`📦 Đã xuất ${quantity} sản phẩm ${product.productName || product.name}. Số lượng còn lại: ${newQuantity}`);
 
-    // Trả về sản phẩm đã cập nhật
-    const updatedProduct = await Product.findById(productId);
+    // Trả về kết quả
     res.json({
-      message: `Đã xuất ${quantity} sản phẩm "${product.productName}" thành công!`,
-      product: updatedProduct,
+      message: `Đã xuất ${quantity} sản phẩm "${product.productName || product.name}" thành công!`,
+      order: {
+        orderNumber: order.orderNumber,
+        totalAmount: totalAmount,
+        paymentMethod: paymentMethod,
+        createdAt: order.createdAt,
+      },
+      product: {
+        _id: product._id,
+        productName: product.productName || product.name,
+        remainingQuantity: newQuantity,
+      },
       exportedQuantity: quantity,
       remainingQuantity: newQuantity,
     });
   } catch (err) {
     console.error("❌ Lỗi khi xuất hàng:", err);
-    res.status(500).json({ message: "Lỗi server khi xuất hàng." });
+    console.error("❌ Error stack:", err.stack);
+    res.status(500).json({ 
+      message: "Lỗi server khi xuất hàng.",
+      error: process.env.NODE_ENV === "development" ? err.message : undefined
+    });
+  }
+});
+
+// 7️⃣ Lấy danh sách đơn hàng (Admin và Employee)
+app.get("/orders", authMiddleware, async (req, res) => {
+  try {
+    // Đảm bảo MongoDB connection sẵn sàng
+    const isConnected = await ensureMongoConnection();
+    if (!isConnected) {
+      return res.status(503).json({ 
+        message: "Không thể kết nối đến database. Vui lòng thử lại sau." 
+      });
+    }
+
+    const { page = 1, limit = 50, status, paymentMethod, employeeId } = req.query;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    // Xây dựng query filter
+    const filter = {};
+    if (status) filter.status = status;
+    if (paymentMethod) filter.paymentMethod = paymentMethod;
+    if (employeeId) filter.employeeId = employeeId;
+
+    // Nếu là employee, chỉ hiển thị đơn hàng của chính họ
+    if (req.admin.role === "employee") {
+      filter.employeeId = req.admin.id;
+    }
+
+    // Lấy danh sách đơn hàng
+    const orders = await Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit))
+      .lean();
+
+    // Đếm tổng số đơn hàng
+    const total = await Order.countDocuments(filter);
+
+    // Tính tổng doanh thu
+    const revenueResult = await Order.aggregate([
+      { $match: filter },
+      { $group: { _id: null, totalRevenue: { $sum: "$totalAmount" } } }
+    ]);
+    const totalRevenue = revenueResult.length > 0 ? revenueResult[0].totalRevenue : 0;
+
+    res.json({
+      orders: orders,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: total,
+        totalPages: Math.ceil(total / parseInt(limit)),
+      },
+      summary: {
+        totalRevenue: totalRevenue,
+        totalOrders: total,
+      },
+    });
+  } catch (err) {
+    console.error("❌ Lỗi khi lấy danh sách đơn hàng:", err);
+    console.error("❌ Error stack:", err.stack);
+    res.status(500).json({ 
+      message: "Lỗi server khi lấy danh sách đơn hàng.",
+      error: process.env.NODE_ENV === "development" ? err.message : undefined
+    });
   }
 });
 

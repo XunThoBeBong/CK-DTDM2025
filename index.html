@@ -1233,10 +1233,10 @@
             <span>Sản phẩm</span>
           </a>
           <a class="sidebar-link" href="/qr-settings">
-            <i class="ri-qr-code-line"></i>
-            <span>Cài đặt QR Code</span>
+            <i class="ri-bank-line"></i>
+            <span>Cài đặt chuyển khoản</span>
           </a>
-        </nav>
+    </nav>
         <div class="sidebar-footer">
           <div class="sidebar-user">
             <div class="sidebar-user-avatar" id="navUserBadge">AD</div>
@@ -1339,17 +1339,17 @@
                       <img id="productImagePreviewImg" src="" alt="Preview" />
                       <button type="button" class="image-remove-btn" onclick="removeImage('productImage')">
                         <i class="ri-close-line"></i>
-                      </button>
-                    </div>
+                  </button>
+                </div>
                     <div id="productImagePlaceholder" class="image-placeholder">
                       <i class="ri-image-add-line"></i>
                       <span>Chọn hoặc kéo thả ảnh vào đây</span>
                       <small>JPG, PNG, WEBP (tối đa 5MB)</small>
-                    </div>
-                  </div>
-                </div>
-                <input type="hidden" id="productImageUrl" />
               </div>
+            </div>
+          </div>
+                <input type="hidden" id="productImageUrl" />
+        </div>
               <div class="form-field" style="grid-column: 1 / -1">
                 <label for="description">Mô tả</label>
                 <textarea
@@ -1391,7 +1391,7 @@
                     </div>
                   </div>
                   <div class="price-range-wrapper">
-                    <input 
+          <input
                       type="range" 
                       id="priceRange" 
                       class="price-range-slider"
@@ -1416,8 +1416,8 @@
               <button class="search-btn" type="button" onclick="searchProduct()">
                 <i class="ri-search-2-line"></i> 
                 <span>Tìm kiếm</span>
-              </button>
-            </div>
+          </button>
+        </div>
             <div id="searchResults" style="margin-top: 1rem; display: none; width: 100%;">
               <div style="max-height: 400px; overflow-y: auto; overflow-x: hidden; width: 100%;">
                 <table class="inventory-table" style="font-size: 0.875rem; width: 100%;">
@@ -1465,20 +1465,20 @@
             <div id="productsCardView" class="products-grid" style="display: none;"></div>
             <table class="inventory-table" id="productTable">
               <thead>
-                <tr>
-                  <th>Tên sản phẩm</th>
-                  <th>Giá</th>
-                  <th>Màu sắc</th>
+              <tr>
+                <th>Tên sản phẩm</th>
+                <th>Giá</th>
+                <th>Màu sắc</th>
                   <th>Số lượng</th>
                   <th>Mô tả</th>
-                  <th>Hành động</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </section>
-        </div>
+                <th>Hành động</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+      </div>
+    </section>
+      </div>
       </div>
 
       <div id="appToast" class="app-toast" role="status" aria-live="polite"></div>
@@ -1817,10 +1817,10 @@
 
         try {
           const data = await requestWithAuth(`${API}/add`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ productName, price, color, quantity, category, description, imageUrl }),
-          });
+        });
 
           showToast(data.message || "Đã thêm sản phẩm.", "success");
           clearForm();
@@ -1947,7 +1947,7 @@
           showLoading("Đang tải danh sách sản phẩm...");
           const data = await requestWithAuth(`${API}/products`);
           window.currentProducts = data;
-          renderTable(data);
+        renderTable(data);
           if (showMessage) {
             showToast("Đã tải danh sách sản phẩm.", "success");
           }
@@ -2337,10 +2337,10 @@
         tbody.innerHTML = products
           .map(
             (product) => `
-            <tr>
-              <td>
+                <tr>
+                    <td>
                 <strong>${displayText(getProductName(product), "Không rõ tên")}</strong>
-              </td>
+                    </td>
               <td>${formatPrice(product.price)}</td>
               <td>
                 <span class="color-pill">
