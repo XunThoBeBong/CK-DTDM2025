@@ -559,26 +559,41 @@ app.get("/products", authMiddleware, async (req, res) => {
       // Helper function để lấy giá trị với fallback
       const getValue = (obj, ...keys) => {
         for (const key of keys) {
-          if (obj[key] !== null && obj[key] !== undefined && obj[key] !== "") {
-            return obj[key];
+          const value = obj[key];
+          if (value !== null && value !== undefined && value !== "") {
+            return value;
           }
         }
-        return keys[keys.length - 1] === "" ? "" : (keys[keys.length - 1] || null);
+        return null;
       };
+
+      // Lấy các giá trị từ database
+      const name = getValue(p, "name", "productName", "product_name", "title");
+      const stock = Number(p.stock) || Number(p.quantity) || Number(p.qty) || Number(p.so_luong) || 0;
+      const categoryName = getValue(p, "categoryName", "category", "categories", "loai");
+      
+      // Xử lý color: database mới không có color, dùng categoryName làm màu
+      let color = getValue(p, "color", "colors", "mau");
+      if (!color && categoryName) {
+        color = categoryName; // Dùng categoryName làm màu nếu không có color
+      }
+      if (!color) {
+        color = "Không rõ";
+      }
 
       return {
         _id: p._id,
         // Database mới dùng 'name' thay vì 'productName'
-        productName: getValue(p, "name", "productName", "product_name", "title") || "Không rõ tên",
+        productName: name || "Không rõ tên",
         price: Number(p.price) || Number(p.gia) || Number(p.gia_ban) || 0,
-        // Database mới không có 'color', dùng fallback
-        color: getValue(p, "color", "colors", "mau", "categoryName") || "Không rõ",
-        description: getValue(p, "description", "desc", "mo_ta", "") || "",
+        // Database mới không có 'color', dùng categoryName làm màu
+        color: color,
+        description: getValue(p, "description", "desc", "mo_ta") || "",
         // Database mới dùng 'stock' thay vì 'quantity'
-        quantity: Number(p.stock) || Number(p.quantity) || Number(p.qty) || Number(p.so_luong) || 0,
+        quantity: stock,
         // Database mới dùng 'categoryName' thay vì 'category'
-        category: getValue(p, "categoryName", "category", "categories", "loai", "") || "",
-        imageUrl: getValue(p, "imageUrl", "image_url", "image", "") || "",
+        category: categoryName || "",
+        imageUrl: getValue(p, "imageUrl", "image_url", "image") || "",
         createdAt: p.createdAt || p.created_at || p.created || new Date(),
         updatedAt: p.updatedAt || p.updated_at || p.updated || new Date(),
         // Giữ lại các fields mới từ database
